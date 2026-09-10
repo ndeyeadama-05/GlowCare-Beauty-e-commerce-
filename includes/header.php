@@ -42,7 +42,7 @@ if(session_status() == PHP_SESSION_NONE){
 
         <form class="search-form">
             <input type="text" placeholder="Rechercher un produit...">
-            <button type="submit">Search</button>
+            <button type="submit">Recherger</button>
         </form>
 
         <a href="/panier.php" class="cart-icon">
