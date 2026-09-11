@@ -6,11 +6,6 @@ require '../config/database.php';
 
 $erreur = '';
 
-if (isset($_SESSION['admin_id'])) {
-    header("Location: index.php");
-    exit;
-}
-
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $email = trim($_POST['email'] ?? '');
@@ -23,7 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
 
         $stmt = $pdo->prepare("
-            SELECT *
+            SELECT id, nom, email, mot_de_passe
             FROM administrateurs
             WHERE email = ?
             LIMIT 1
@@ -40,6 +35,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $admin['mot_de_passe']
             )
         ) {
+
+            session_regenerate_id(true);
 
             $_SESSION['admin_id'] = $admin['id'];
             $_SESSION['admin_nom'] = $admin['nom'];
@@ -93,7 +90,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </p>
 
 
-        <?php if ($erreur): ?>
+        <?php if ($erreur !== ''): ?>
 
             <div class="login-error">
 

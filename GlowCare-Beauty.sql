@@ -119,3 +119,11 @@ CREATE TABLE administrateurs (
     mot_de_passe VARCHAR(255) NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+INSERT INTO administrateurs
+(nom, email, mot_de_passe)
+VALUES
+(
+    'Administrateur',
+    'admin@glowcare.com',
+    '$2y$10$0ul1p/THgVCLkSj6xwFqfOr9myfyY396sFN/o.iQSe.SuEiaNwF22'
+);

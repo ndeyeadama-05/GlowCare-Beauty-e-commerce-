@@ -121,6 +121,13 @@ $commandes = $stmt->fetchAll(PDO::FETCH_ASSOC);
             >
                 📦 Commandes
             </a>
+                        <a href="produits.php">  🛍️ Produits</a>
+                        <a href="categories.php"> 🗂️ Catégories</a>
+                        <a href="clients.php">👥 Clients</a>
+                        <a href="paiements.php">💳 Paiements</a>
+
+
+
 
             <a href="../boutique.php">
                 🛍️ Voir la boutique

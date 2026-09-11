@@ -52,10 +52,7 @@ if ($etape === 'succes') {
                     <strong>en attente de paiement.</strong>
                 </p>
 
-                <a
-                    href="boutique.php"
-                    class="checkout-submit"
-                >
+                <a href="boutique.php" class="checkout-submit">
                     Retour à la boutique
                 </a>
 
@@ -139,11 +136,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $paiement = $_POST['paiement'] ?? '';
 
-        if (!in_array($paiement, [
-            'orange_money',
-            'paypal',
-            'carte'
-        ])) {
+        if (
+            !in_array($paiement, [
+                'orange_money',
+                'paypal',
+                'carte'
+            ])
+        ) {
 
             $erreurs[] = "Veuillez choisir un mode de paiement.";
 
@@ -159,9 +158,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     /* ==============================
        CONFIRMATION DE LA COMMANDE
-    ============================== */
-
-    elseif ($action === 'confirmer') {
+    ============================== */ elseif ($action === 'confirmer') {
 
         if (
             !isset($_SESSION['client']) ||
@@ -297,9 +294,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     /* ==============================
        INFORMATIONS CLIENT
-    ============================== */
-
-    else {
+    ============================== */ else {
 
         $nom = trim($_POST['nom'] ?? '');
         $telephone = trim($_POST['telephone'] ?? '');
@@ -397,18 +392,11 @@ include 'includes/header.php';
                             Nom complet
                         </label>
 
-                        <input
-                            type="text"
-                            id="nom"
-                            name="nom"
-                            placeholder="Votre nom complet"
-                            value="<?= htmlspecialchars(
-                                $_POST['nom']
-                                ?? $_SESSION['client']['nom']
-                                ?? ''
-                            ); ?>"
-                            required
-                        >
+                        <input type="text" id="nom" name="nom" placeholder="Votre nom complet" value="<?= htmlspecialchars(
+                            $_POST['nom']
+                            ?? $_SESSION['client']['nom']
+                            ?? ''
+                        ); ?>" required>
 
                     </div>
 
@@ -419,18 +407,11 @@ include 'includes/header.php';
                             Téléphone
                         </label>
 
-                        <input
-                            type="tel"
-                            id="telephone"
-                            name="telephone"
-                            placeholder="+221 77 000 00 00"
-                            value="<?= htmlspecialchars(
-                                $_POST['telephone']
-                                ?? $_SESSION['client']['telephone']
-                                ?? ''
-                            ); ?>"
-                            required
-                        >
+                        <input type="tel" id="telephone" name="telephone" placeholder="+221 77 000 00 00" value="<?= htmlspecialchars(
+                            $_POST['telephone']
+                            ?? $_SESSION['client']['telephone']
+                            ?? ''
+                        ); ?>" required>
 
                     </div>
 
@@ -441,18 +422,11 @@ include 'includes/header.php';
                             Email
                         </label>
 
-                        <input
-                            type="email"
-                            id="email"
-                            name="email"
-                            placeholder="votre@email.com"
-                            value="<?= htmlspecialchars(
-                                $_POST['email']
-                                ?? $_SESSION['client']['email']
-                                ?? ''
-                            ); ?>"
-                            required
-                        >
+                        <input type="email" id="email" name="email" placeholder="votre@email.com" value="<?= htmlspecialchars(
+                            $_POST['email']
+                            ?? $_SESSION['client']['email']
+                            ?? ''
+                        ); ?>" required>
 
                     </div>
 
@@ -463,13 +437,7 @@ include 'includes/header.php';
                             Adresse de livraison
                         </label>
 
-                        <textarea
-                            id="adresse"
-                            name="adresse"
-                            placeholder="Votre adresse de livraison"
-                            rows="4"
-                            required
-                        ><?= htmlspecialchars(
+                        <textarea id="adresse" name="adresse" placeholder="Votre adresse de livraison" rows="4" required><?= htmlspecialchars(
                             $_POST['adresse']
                             ?? $_SESSION['client']['adresse']
                             ?? ''
@@ -484,26 +452,16 @@ include 'includes/header.php';
                             Ville
                         </label>
 
-                        <input
-                            type="text"
-                            id="ville"
-                            name="ville"
-                            placeholder="Dakar"
-                            value="<?= htmlspecialchars(
-                                $_POST['ville']
-                                ?? $_SESSION['client']['ville']
-                                ?? ''
-                            ); ?>"
-                            required
-                        >
+                        <input type="text" id="ville" name="ville" placeholder="Dakar" value="<?= htmlspecialchars(
+                            $_POST['ville']
+                            ?? $_SESSION['client']['ville']
+                            ?? ''
+                        ); ?>" required>
 
                     </div>
 
 
-                    <button
-                        type="submit"
-                        class="checkout-submit"
-                    >
+                    <button type="submit" class="checkout-submit">
                         Continuer
                     </button>
 
@@ -512,7 +470,7 @@ include 'includes/header.php';
             </div>
 
 
-        <!-- =========================================
+            <!-- =========================================
              ÉTAPE 2 : PAIEMENT
         ========================================== -->
 
@@ -526,27 +484,15 @@ include 'includes/header.php';
                     Choisissez votre moyen de paiement.
                 </p>
 
-                <form
-                    action="checkout.php?etape=paiement"
-                    method="POST"
-                >
+                <form action="checkout.php?etape=paiement" method="POST">
 
-                    <input
-                        type="hidden"
-                        name="action"
-                        value="paiement"
-                    >
+                    <input type="hidden" name="action" value="paiement">
 
                     <div class="payment-options">
 
                         <label class="payment-option">
 
-                            <input
-                                type="radio"
-                                name="paiement"
-                                value="orange_money"
-                                required
-                            >
+                            <input type="radio" name="paiement" value="orange_money" required>
 
                             <span>
                                 Orange Money
@@ -557,11 +503,7 @@ include 'includes/header.php';
 
                         <label class="payment-option">
 
-                            <input
-                                type="radio"
-                                name="paiement"
-                                value="paypal"
-                            >
+                            <input type="radio" name="paiement" value="paypal">
 
                             <span>
                                 PayPal
@@ -572,11 +514,7 @@ include 'includes/header.php';
 
                         <label class="payment-option">
 
-                            <input
-                                type="radio"
-                                name="paiement"
-                                value="carte"
-                            >
+                            <input type="radio" name="paiement" value="carte">
 
                             <span>
                                 Carte bancaire
@@ -587,10 +525,7 @@ include 'includes/header.php';
                     </div>
 
 
-                    <button
-                        type="submit"
-                        class="checkout-submit"
-                    >
+                    <button type="submit" class="checkout-submit">
                         Continuer vers le paiement
                     </button>
 
@@ -599,7 +534,7 @@ include 'includes/header.php';
             </div>
 
 
-        <!-- =========================================
+            <!-- =========================================
              ÉTAPE 3 : CONFIRMATION
         ========================================== -->
 
@@ -648,21 +583,11 @@ include 'includes/header.php';
                 </div>
 
 
-                <form
-                    action="checkout.php?etape=confirmation"
-                    method="POST"
-                >
+                <form action="checkout.php?etape=confirmation" method="POST">
 
-                    <input
-                        type="hidden"
-                        name="action"
-                        value="confirmer"
-                    >
+                    <input type="hidden" name="action" value="confirmer">
 
-                    <button
-                        type="submit"
-                        class="checkout-submit"
-                    >
+                    <button type="submit" class="checkout-submit">
                         Confirmer la commande
                     </button>
 
@@ -698,14 +623,11 @@ include 'includes/header.php';
 
                 <div class="checkout-product">
 
-                    <img
-                        src="assets/images/<?= htmlspecialchars(
-                            $produit['image']
-                        ); ?>"
-                        alt="<?= htmlspecialchars(
-                            $produit['nom']
-                        ); ?>"
-                    >
+                    <img src="assets/images/<?= htmlspecialchars(
+                        $produit['image']
+                    ); ?>" alt="<?= htmlspecialchars(
+                         $produit['nom']
+                     ); ?>">
 
 
                     <div class="checkout-product-info">
