@@ -828,3 +828,394 @@ a{
     border-radius:8px;
     cursor:pointer;
 }
+/* =========================================
+   CHECKOUT
+========================================= */
+
+.checkout-page{
+    background:#f7f7f7;
+    padding:70px 50px 90px;
+    min-height:600px;
+}
+
+.checkout-page > h1{
+    text-align:center;
+    font-size:34px;
+    font-weight:600;
+    color:#2b2b2b;
+    margin-bottom:45px;
+}
+
+
+/* CONTENEUR PRINCIPAL */
+
+.checkout-container{
+    max-width:1150px;
+    margin:0 auto;
+    display:grid;
+    grid-template-columns:1.4fr 0.9fr;
+    gap:35px;
+    align-items:start;
+}
+
+
+/* =========================================
+   FORMULAIRE
+========================================= */
+
+.checkout-form{
+    background:#fff;
+    padding:35px;
+    border-radius:12px;
+    box-shadow:0 3px 15px rgba(0,0,0,0.06);
+}
+
+.checkout-form h2,
+.checkout-summary h2{
+    color:#2b2b2b;
+    font-size:22px;
+    font-weight:600;
+    margin-bottom:28px;
+}
+
+
+/* CHAMPS */
+
+.form-group{
+    margin-bottom:20px;
+}
+
+.form-group label{
+    display:block;
+    margin-bottom:8px;
+    color:#333;
+    font-size:14px;
+    font-weight:500;
+}
+
+.form-group input,
+.form-group textarea{
+    width:100%;
+    padding:13px 14px;
+    border:1px solid #ddd;
+    border-radius:6px;
+    outline:none;
+    font-family:Arial, sans-serif;
+    font-size:14px;
+    transition:0.2s;
+}
+
+.form-group textarea{
+    resize:vertical;
+    min-height:100px;
+}
+
+.form-group input:focus,
+.form-group textarea:focus{
+    border-color:#dc4e76;
+    box-shadow:0 0 0 2px rgba(220,78,118,0.08);
+}
+
+
+/* BOUTON CONTINUER */
+
+.checkout-submit{
+    width:100%;
+    border:none;
+    background:#dc4e76;
+    color:#fff;
+    padding:14px 20px;
+    border-radius:6px;
+    font-size:15px;
+    font-weight:600;
+    cursor:pointer;
+    transition:0.3s;
+    margin-top:5px;
+}
+
+.checkout-submit:hover{
+    background:#c93d67;
+}
+
+.checkout-submit:active{
+    transform:scale(0.98);
+}
+
+
+/* =========================================
+   RÉCAPITULATIF
+========================================= */
+
+.checkout-summary{
+    background:#fff;
+    padding:30px;
+    border-radius:12px;
+    box-shadow:0 3px 15px rgba(0,0,0,0.06);
+}
+
+.checkout-summary h2{
+    margin-bottom:22px;
+}
+
+
+/* PRODUIT */
+
+.checkout-product{
+    display:flex;
+    align-items:center;
+    gap:15px;
+    padding:15px 0;
+    border-bottom:1px solid #eee;
+}
+
+.checkout-product img{
+    width:75px;
+    height:75px;
+    object-fit:contain;
+    border:1px solid #eee;
+    border-radius:8px;
+    background:#fff;
+    flex-shrink:0;
+}
+
+.checkout-product-info{
+    flex:1;
+    min-width:0;
+}
+
+.checkout-product-info h3{
+    margin:0 0 7px;
+    color:#2b2b2b;
+    font-size:15px;
+    font-weight:600;
+}
+
+.checkout-product-info p{
+    margin:0 0 6px;
+    color:#888;
+    font-size:13px;
+}
+
+.checkout-product-info strong{
+    color:#2b2b2b;
+    font-size:14px;
+    font-weight:600;
+}
+
+
+/* =========================================
+   TOTAL
+========================================= */
+
+.checkout-total{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-top:22px;
+    padding-top:20px;
+    border-top:2px solid #eee;
+}
+
+.checkout-total span{
+    color:#2b2b2b;
+    font-size:16px;
+    font-weight:600;
+}
+
+.checkout-total strong{
+    color:#2b2b2b;
+    font-size:21px;
+    font-weight:700;
+}
+
+
+/* =========================================
+   RESPONSIVE
+========================================= */
+
+@media(max-width:900px){
+
+    .checkout-container{
+        grid-template-columns:1fr;
+    }
+
+    .checkout-summary{
+        order:-1;
+    }
+
+}
+
+@media(max-width:600px){
+
+    .checkout-page{
+        padding:45px 20px 60px;
+    }
+
+    .checkout-page > h1{
+        font-size:28px;
+        margin-bottom:30px;
+    }
+
+    .checkout-form,
+    .checkout-summary{
+        padding:22px;
+    }
+
+    .checkout-product img{
+        width:65px;
+        height:65px;
+    }
+
+    .checkout-total strong{
+        font-size:18px;
+    }
+
+}
+
+/* =====================================================
+   CHECKOUT - MODE DE PAIEMENT
+===================================================== */
+
+.payment-options {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    margin-top: 25px;
+}
+
+
+/* CARTE DE PAIEMENT */
+
+.payment-option {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 15px;
+
+    padding: 20px 22px;
+
+    background: #fff;
+
+    border: 1px solid #e5e5e5;
+    border-radius: 12px;
+
+    cursor: pointer;
+
+    transition: all 0.25s ease;
+
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.04);
+}
+
+
+/* CACHER LE RADIO ORIGINAL */
+
+.payment-option input[type="radio"] {
+    width: 18px;
+    height: 18px;
+
+    accent-color: #dc4e76;
+
+    cursor: pointer;
+
+    flex-shrink: 0;
+}
+
+
+/* TEXTE */
+
+.payment-option span {
+    font-size: 16px;
+    font-weight: 600;
+    color: #333;
+}
+
+
+/* HOVER */
+
+.payment-option:hover {
+    border-color: #dc4e76;
+
+    transform: translateY(-2px);
+
+    box-shadow: 0 6px 18px rgba(220, 78, 118, 0.12);
+}
+
+
+/* OPTION SÉLECTIONNÉE */
+
+.payment-option:has(input:checked) {
+    border-color: #dc4e76;
+
+    background: #fff7f9;
+
+    box-shadow: 0 6px 20px rgba(220, 78, 118, 0.12);
+}
+
+
+/* TEXTE SÉLECTIONNÉ */
+
+.payment-option:has(input:checked) span {
+    color: #dc4e76;
+}
+
+
+/* =====================================================
+   BOUTON CONTINUER PAIEMENT
+===================================================== */
+
+.payment-options + .checkout-submit {
+    margin-top: 25px;
+    width: 100%;
+}
+
+
+/* =====================================================
+   CHECKOUT FORM
+===================================================== */
+
+.checkout-form {
+    background: #fff;
+
+    padding: 35px;
+
+    border-radius: 15px;
+
+    box-shadow: 0 5px 25px rgba(0, 0, 0, 0.06);
+}
+
+
+.checkout-form h2 {
+    color: #2b2b2b;
+
+    font-size: 25px;
+
+    margin-bottom: 10px;
+}
+
+
+.checkout-form > p {
+    color: #777;
+
+    margin-bottom: 20px;
+}
+
+
+/* =====================================================
+   RESPONSIVE
+===================================================== */
+
+@media (max-width: 768px) {
+
+    .checkout-form {
+        padding: 25px 20px;
+    }
+
+    .payment-option {
+        padding: 17px;
+    }
+
+    .payment-option span {
+        font-size: 15px;
+    }
+
+}

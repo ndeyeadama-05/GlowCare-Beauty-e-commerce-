@@ -1,79 +1,235 @@
-    <link rel="stylesheet" href="/assets/css/style.css">
+<?php
+
+include 'includes/header.php';
+require 'config/database.php';
+
+$id = $_GET['id'] ?? 0;
+
+/* ===== RÉCUPÉRER LE PRODUIT ===== */
+
+$stmt = $pdo->prepare("
+    SELECT *
+    FROM produits
+    WHERE id = ?
+");
+
+$stmt->execute([$id]);
+
+$produit = $stmt->fetch(PDO::FETCH_ASSOC);
+
+/* ===== PRODUIT INTROUVABLE ===== */
+
+if (!$produit) {
+    die("Produit introuvable");
+}
+
+
+/* ===== PRODUITS SIMILAIRES ===== */
+
+$relatedStmt = $pdo->prepare("
+    SELECT *
+    FROM produits
+    WHERE categorie_id = ?
+    AND id != ?
+    ORDER BY id DESC
+    LIMIT 4
+");
+
+$relatedStmt->execute([
+    $produit['categorie_id'],
+    $produit['id']
+]);
+
+$produits_similaires = $relatedStmt->fetchAll(PDO::FETCH_ASSOC);
+
+?>
+
+<!-- ===================================================== -->
+<!-- FICHE PRODUIT -->
+<!-- ===================================================== -->
 
 <section class="product-page">
 
     <div class="product-container">
 
-        <!-- GALERIE -->
+        <!-- ================= GALERIE ================= -->
+
         <div class="product-gallery">
 
-            <img src="assets/images/produit-test.png"
-                 alt=""
-                 class="main-product-image">
+            <!-- IMAGE PRINCIPALE -->
+
+            <img
+                src="assets/images/<?= htmlspecialchars($produit['image']); ?>"
+                alt="<?= htmlspecialchars($produit['nom']); ?>"
+                class="main-product-image"
+            >
+
+            <!-- MINIATURES -->
 
             <div class="product-thumbnails">
 
-                <img src="assets/images/produit-test.png" alt="">
-                <img src="assets/images/produit-test.png" alt="">
-                <img src="assets/images/produit-test.png" alt="">
+                <img
+                    src="assets/images/<?= htmlspecialchars($produit['image']); ?>"
+                    alt="<?= htmlspecialchars($produit['nom']); ?>"
+                >
+
+                <img
+                    src="assets/images/<?= htmlspecialchars($produit['image']); ?>"
+                    alt="<?= htmlspecialchars($produit['nom']); ?>"
+                >
+
+                <img
+                    src="assets/images/<?= htmlspecialchars($produit['image']); ?>"
+                    alt="<?= htmlspecialchars($produit['nom']); ?>"
+                >
 
             </div>
 
         </div>
 
-        <!-- INFOS -->
+
+        <!-- ================= INFORMATIONS ================= -->
+
         <div class="product-info">
 
-            <h1>Nom du produit</h1>
+            <!-- NOM -->
+
+            <h1>
+                <?= htmlspecialchars($produit['nom']); ?>
+            </h1>
+
+
+            <!-- NOTE -->
 
             <div class="product-rating">
+
                 ⭐⭐⭐⭐⭐
-                <span>(25 avis)</span>
+
+                <span>
+                    (25 avis)
+                </span>
+
             </div>
+
+
+            <!-- PRIX -->
 
             <div class="product-price">
 
-                <span class="old-price">
-                    25 000 FCFA
-                </span>
+                <?php if (!empty($produit['ancien_prix'])): ?>
+
+                    <span class="old-price">
+
+                        <?= number_format(
+                            $produit['ancien_prix'],
+                            0,
+                            ' ',
+                            ' '
+                        ); ?>
+
+                        FCFA
+
+                    </span>
+
+                <?php endif; ?>
+
 
                 <span class="new-price">
-                    18 000 FCFA
+
+                    <?= number_format(
+                        $produit['prix'],
+                        0,
+                        ' ',
+                        ' '
+                    ); ?>
+
+                    FCFA
+
                 </span>
 
             </div>
+
+
+            <!-- DESCRIPTION COURTE -->
 
             <p class="product-description">
 
-                Description courte du produit.
-                Présente ses bienfaits, ingrédients
-                et résultats attendus.
+                <?= nl2br(
+                    htmlspecialchars($produit['description'])
+                ); ?>
 
             </p>
 
+
+            <!-- STOCK -->
+
+            <?php if ($produit['stock'] > 0): ?>
+
+                <p class="product-stock">
+                    Disponible en stock
+                </p>
+
+            <?php else: ?>
+
+                <p class="product-stock out-of-stock">
+                    Rupture de stock
+                </p>
+
+            <?php endif; ?>
+
+
             <!-- QUANTITÉ -->
+
             <div class="quantity-box">
 
-                <button>-</button>
+                <button type="button">
+                    -
+                </button>
 
-                <input type="number"
-                       value="1"
-                       min="1">
+                <input
+                    type="number"
+                    value="1"
+                    min="1"
+                    max="<?= $produit['stock']; ?>"
+                >
 
-                <button>+</button>
+                <button type="button">
+                    +
+                </button>
 
             </div>
 
-            <!-- ACTIONS -->
+
+            <!-- BOUTONS -->
+
             <div class="product-actions">
 
-                <a href="#" class="add-cart-btn">
-                    Ajouter au panier
-                </a>
+                <?php if ($produit['stock'] > 0): ?>
 
-                <a href="#" class="whatsapp-btn">
-                    Commander via WhatsApp
-                </a>
+                    <form action="panier.php" method="POST" class="add-cart-form">
+
+                        <input type="hidden" name="produit_id" value="<?= $produit['id']; ?>">
+                        <input type="number"name="quantite"value="1"min="1">
+                        <button type="submit" class="add-cart-btn">Ajouter au panier</button>
+                    </form>
+
+                    <a
+                        href="#"
+                        class="whatsapp-btn"
+                    >
+                        Commander via WhatsApp
+                    </a>
+
+                <?php else: ?>
+
+                    <button
+                        class="add-cart-btn"
+                        disabled
+                    >
+                        Produit indisponible
+                    </button>
+
+                <?php endif; ?>
 
             </div>
 
@@ -82,74 +238,137 @@
     </div>
 
 </section>
-<!-- DESCRIPTION DETAILLÉE -->
+
+
+<!-- ===================================================== -->
+<!-- DESCRIPTION DÉTAILLÉE -->
+<!-- ===================================================== -->
+
 <section class="product-details">
 
-    <h2>Description</h2>
+    <h2>
+        Description
+    </h2>
 
-    <p>
-        Cette section présentera la description complète du produit,
-        ses ingrédients, ses bienfaits, son mode d'utilisation et
-        toutes les informations utiles au client.
-    </p>
+    <div class="product-details-content">
+
+        <p>
+
+            <?= nl2br(
+                htmlspecialchars($produit['description'])
+            ); ?>
+
+        </p>
+
+    </div>
 
 </section>
 
+
+<!-- ===================================================== -->
 <!-- PRODUITS SIMILAIRES -->
+<!-- ===================================================== -->
+
 <section class="related-products">
 
-    <h2>Produits similaires</h2>
+    <h2>
+        Produits similaires
+    </h2>
+
 
     <div class="products-grid">
 
-        <div class="product-card">
+        <?php if (!empty($produits_similaires)): ?>
 
-            <img src="assets/images/produit-test.png" alt="">
 
-            <h3>Produit similaire</h3>
+            <?php foreach ($produits_similaires as $similaire): ?>
 
-            <div class="price">
-                <span class="new-price">15 000 FCFA</span>
-            </div>
+                <div class="product-card">
 
-            <a href="#" class="product-btn">
-                Voir les détails
-            </a>
 
-        </div>
+                    <!-- IMAGE -->
 
-        <div class="product-card">
+                    <img
+                        src="assets/images/<?= htmlspecialchars($similaire['image']); ?>"
+                        alt="<?= htmlspecialchars($similaire['nom']); ?>"
+                    >
 
-            <img src="assets/images/produit-test.png" alt="">
 
-            <h3>Produit similaire</h3>
+                    <!-- NOM -->
 
-            <div class="price">
-                <span class="new-price">20 000 FCFA</span>
-            </div>
+                    <h3>
 
-            <a href="#" class="product-btn">
-                Voir les détails
-            </a>
+                        <?= htmlspecialchars(
+                            $similaire['nom']
+                        ); ?>
 
-        </div>
+                    </h3>
 
-        <div class="product-card">
 
-            <img src="assets/images/produit-test.png" alt="">
+                    <!-- PRIX -->
 
-            <h3>Produit similaire</h3>
+                    <div class="price">
 
-            <div class="price">
-                <span class="new-price">18 000 FCFA</span>
-            </div>
+                        <?php if (!empty($similaire['ancien_prix'])): ?>
 
-            <a href="#" class="product-btn">
-                Voir les détails
-            </a>
+                            <span class="old-price">
 
-        </div>
+                                <?= number_format(
+                                    $similaire['ancien_prix'],
+                                    0,
+                                    ' ',
+                                    ' '
+                                ); ?>
+
+                                FCFA
+
+                            </span>
+
+                        <?php endif; ?>
+
+
+                        <span class="new-price">
+
+                            <?= number_format(
+                                $similaire['prix'],
+                                0,
+                                ' ',
+                                ' '
+                            ); ?>
+
+                            FCFA
+
+                        </span>
+
+                    </div>
+
+
+                    <!-- BOUTON -->
+
+                    <a
+                        href="produit.php?id=<?= $similaire['id']; ?>"
+                        class="product-btn"
+                    >
+                        Découvrir
+                    </a>
+
+
+                </div>
+
+            <?php endforeach; ?>
+
+
+        <?php else: ?>
+
+            <p>
+                Aucun produit similaire pour le moment.
+            </p>
+
+        <?php endif; ?>
 
     </div>
 
 </section>
+
+
+<?php include 'includes/footer.php'; ?>

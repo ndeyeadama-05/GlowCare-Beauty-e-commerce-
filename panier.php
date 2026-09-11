@@ -1,72 +1,361 @@
-<?php include 'includes/header.php'; ?>
-    <link rel="stylesheet" href="/assets/css/style.css">
+<?php
+
+session_start();
+
+require 'config/database.php';
+
+
+/* ==============================
+   INITIALISER LE PANIER
+============================== */
+
+if (!isset($_SESSION['panier'])) {
+    $_SESSION['panier'] = [];
+}
+
+
+/* ==============================
+   MODIFIER LE PANIER
+============================== */
+
+if (isset($_POST['action'])) {
+
+    $action = $_POST['action'];
+
+    /* -------- MODIFIER QUANTITÉ -------- */
+
+    if ($action === 'modifier') {
+
+        $produit_id = (int) $_POST['produit_id'];
+        $quantite = (int) $_POST['quantite'];
+
+        if ($quantite < 1) {
+            $quantite = 1;
+        }
+
+        if (isset($_SESSION['panier'][$produit_id])) {
+
+            $_SESSION['panier'][$produit_id] = $quantite;
+
+        }
+    }
+
+
+    /* -------- SUPPRIMER -------- */
+
+    if ($action === 'supprimer') {
+
+        $produit_id = (int) $_POST['produit_id'];
+
+        if (isset($_SESSION['panier'][$produit_id])) {
+
+            unset($_SESSION['panier'][$produit_id]);
+
+        }
+    }
+
+    header("Location: panier.php");
+    exit;
+}
+
+
+/* ==============================
+   AJOUTER AU PANIER
+============================== */
+
+if (isset($_POST['produit_id']) && !isset($_POST['action'])) {
+
+    $produit_id = (int) $_POST['produit_id'];
+    $quantite = (int) $_POST['quantite'];
+
+    if ($quantite < 1) {
+        $quantite = 1;
+    }
+
+    if (isset($_SESSION['panier'][$produit_id])) {
+
+        $_SESSION['panier'][$produit_id] += $quantite;
+
+    } else {
+
+        $_SESSION['panier'][$produit_id] = $quantite;
+
+    }
+
+    header("Location: panier.php");
+    exit;
+}
+
+
+/* ==============================
+   RÉCUPÉRER LES PRODUITS
+============================== */
+
+$produits_panier = [];
+
+$total_panier = 0;
+
+
+if (!empty($_SESSION['panier'])) {
+
+    $ids = array_keys($_SESSION['panier']);
+
+    $placeholders = implode(
+        ',',
+        array_fill(0, count($ids), '?')
+    );
+
+    $stmt = $pdo->prepare("
+        SELECT *
+        FROM produits
+        WHERE id IN ($placeholders)
+    ");
+
+    $stmt->execute($ids);
+
+    $produits_panier = $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+
+include 'includes/header.php';
+
+?>
+
+<link rel="stylesheet" href="/assets/css/style.css">
+
 
 <section class="cart-page">
 
     <h1>Mon Panier</h1>
 
-    <table class="cart-table">
 
-        <thead>
+    <?php if (empty($produits_panier)): ?>
 
-            <tr>
-                <th>Produit</th>
-                <th>Prix</th>
-                <th>Quantité</th>
-                <th>Total</th>
-                <th></th>
-            </tr>
+        <!-- PANIER VIDE -->
 
-        </thead>
+        <div class="empty-cart">
 
-        <tbody>
+            <h2>Votre panier est vide</h2>
 
-            <tr>
+            <p>
+                Vous n'avez encore ajouté aucun produit.
+            </p>
 
-                <td class="product-cell">
+            <a href="boutique.php" class="product-btn">
+                Découvrir la boutique
+            </a>
 
-                    <img src="assets/images/produit-test.png" alt="">
+        </div>
 
-                    <span>Nom du produit</span>
 
-                </td>
+    <?php else: ?>
 
-                <td>18 000 FCFA</td>
 
-                <td>
+        <!-- TABLEAU DU PANIER -->
 
-                    <input type="number"
-                           value="1"
-                           min="1">
+        <table class="cart-table">
 
-                </td>
+            <thead>
 
-                <td>18 000 FCFA</td>
+                <tr>
 
-                <td>
+                    <th>Produit</th>
+                    <th>Prix</th>
+                    <th>Quantité</th>
+                    <th>Total</th>
+                    <th></th>
 
-                    <a href="#" class="remove-btn">
-                        ✕
-                    </a>
+                </tr>
 
-                </td>
+            </thead>
 
-            </tr>
 
-        </tbody>
+            <tbody>
 
-    </table>
 
-    <div class="cart-summary">
+                <?php foreach ($produits_panier as $produit): ?>
 
-        <h3>Total : 18 000 FCFA</h3>
+                    <?php
 
-        <a href="checkout.php" class="checkout-btn">
-            Passer la commande
-        </a>
+                    $id = $produit['id'];
 
-    </div>
+                    $quantite = $_SESSION['panier'][$id];
+
+                    $total_produit =
+                        $produit['prix'] * $quantite;
+
+                    $total_panier += $total_produit;
+
+                    ?>
+
+
+                    <tr>
+
+
+                        <!-- PRODUIT -->
+
+                        <td class="product-cell">
+
+                            <img
+                                src="assets/images/<?= htmlspecialchars($produit['image']); ?>"
+                                alt="<?= htmlspecialchars($produit['nom']); ?>"
+                            >
+
+                            <span>
+                                <?= htmlspecialchars($produit['nom']); ?>
+                            </span>
+
+                        </td>
+
+
+                        <!-- PRIX -->
+
+                        <td>
+
+                            <?= number_format(
+                                $produit['prix'],
+                                0,
+                                ',',
+                                ' '
+                            ); ?>
+
+                            FCFA
+
+                        </td>
+
+
+                        <!-- QUANTITÉ -->
+
+                        <td>
+
+                            <form
+                                action="panier.php"
+                                method="POST"
+                                class="quantity-form"
+                            >
+
+                                <input
+                                    type="hidden"
+                                    name="action"
+                                    value="modifier"
+                                >
+
+                                <input
+                                    type="hidden"
+                                    name="produit_id"
+                                    value="<?= $id; ?>"
+                                >
+
+                                <input
+                                    type="number"
+                                    name="quantite"
+                                    value="<?= $quantite; ?>"
+                                    min="1"
+                                >
+
+                                <button type="submit">
+                                    Modifier
+                                </button>
+
+                            </form>
+
+                        </td>
+
+
+                        <!-- TOTAL PRODUIT -->
+
+                        <td>
+
+                            <?= number_format(
+                                $total_produit,
+                                0,
+                                ',',
+                                ' '
+                            ); ?>
+
+                            FCFA
+
+                        </td>
+
+
+                        <!-- SUPPRIMER -->
+
+                        <td>
+
+                            <form
+                                action="panier.php"
+                                method="POST"
+                            >
+
+                                <input
+                                    type="hidden"
+                                    name="action"
+                                    value="supprimer"
+                                >
+
+                                <input
+                                    type="hidden"
+                                    name="produit_id"
+                                    value="<?= $id; ?>"
+                                >
+
+                                <button
+                                    type="submit"
+                                    class="remove-btn"
+                                >
+                                    ✕
+                                </button>
+
+                            </form>
+
+                        </td>
+
+
+                    </tr>
+
+
+                <?php endforeach; ?>
+
+
+            </tbody>
+
+        </table>
+
+
+        <!-- RÉSUMÉ -->
+
+        <div class="cart-summary">
+
+            <h3>
+
+                Total :
+
+                <?= number_format(
+                    $total_panier,
+                    0,
+                    ',',
+                    ' '
+                ); ?>
+
+                FCFA
+
+            </h3>
+
+
+            <a
+                href="checkout.php"
+                class="checkout-btn"
+            >
+                Passer la commande
+            </a>
+
+        </div>
+
+
+    <?php endif; ?>
+
 
 </section>
+
 
 <?php include 'includes/footer.php'; ?>

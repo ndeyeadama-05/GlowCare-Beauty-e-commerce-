@@ -15,33 +15,33 @@
 
     <div class="categories-grid">
 
-        <a href="categories/visage.php" class="category-card">
+        <a href="categorie.php?id=1" class="category-card">
             <img src="assets/images/Section-visage.png" alt="">
             <span>Soins Visage</span>
         </a>
-         <a href="categories/cheveux.php" class="category-card">
+         <a href="categorie.php?id=3" class="category-card">
             <img src="assets/images/Section-cheuveux.png" alt="">
             <span>Soins Cheveux</span>
         </a>
-         <a href="categories/parapharmacie.php" class="category-card">
+         <a href="categorie.php?id=5" class="category-card">
             <img src="assets/images/Section-parapharma.png" alt="">
             <span>Parapharmacie</span>
         </a>
 
       
 
-        <a href="categories/skincare-coreen.php" class="category-card">
+        <a href="categorie.php?id=4" class="category-card">
             <img src="assets/images/section-coreen-2.png" alt="">
             <span>Skin Care Coréen</span>
         </a>
 
        
 
-        <a href="categories/maquillage.php" class="category-card">
+        <a href="categorie.php?id=6" class="category-card">
             <img src="assets/images/Section-maquillage.png" alt="">
             <span>Maquillage</span>
         </a>
-          <a href="categories/corps.php" class="category-card">
+          <a href="categorie.php?id=2" class="category-card">
             <img src="assets/images/Section-corp.png" alt="">
             <span>Corps</span>
         </a>
