@@ -1,0 +1,635 @@
+<?php
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
+include '../includes/header.php';
+include '../config/database.php';
+
+
+/* =========================================================
+   RECHERCHE
+========================================================= */
+
+$recherche = '';
+
+if (isset($_GET['recherche'])) {
+    $recherche = trim($_GET['recherche']);
+}
+
+
+/* =========================================================
+   CATÉGORIE
+   PARAPHARMACIE = ID 5
+========================================================= */
+
+$categorie = 5;
+
+
+/* =========================================================
+   TRI
+========================================================= */
+
+$tri = 'recent';
+
+if (isset($_GET['tri'])) {
+    $tri = $_GET['tri'];
+}
+
+
+/* =========================================================
+   REQUÊTE PRODUITS
+========================================================= */
+
+$sql = "SELECT produits.*, categories.nom AS categorie_nom
+        FROM produits
+        LEFT JOIN categories
+        ON produits.categorie_id = categories.id
+        WHERE produits.categorie_id = :categorie";
+
+$params = [
+    ':categorie' => $categorie
+];
+
+
+/* =========================================================
+   RECHERCHE
+========================================================= */
+
+if ($recherche !== '') {
+
+    $sql .= " AND (
+        produits.nom LIKE :recherche
+        OR produits.description LIKE :recherche
+    )";
+
+    $params[':recherche'] = '%' . $recherche . '%';
+}
+
+
+/* =========================================================
+   TRI
+========================================================= */
+
+switch ($tri) {
+
+    case 'prix_croissant':
+
+        $sql .= " ORDER BY produits.prix ASC";
+
+        break;
+
+
+    case 'prix_decroissant':
+
+        $sql .= " ORDER BY produits.prix DESC";
+
+        break;
+
+
+    case 'populaires':
+
+        $sql .= " ORDER BY produits.populaire DESC, produits.id DESC";
+
+        break;
+
+
+    default:
+
+        $sql .= " ORDER BY produits.id DESC";
+
+        break;
+}
+
+
+/* =========================================================
+   EXÉCUTION
+========================================================= */
+
+$stmt = $pdo->prepare($sql);
+$stmt->execute($params);
+
+$produits = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+?>
+
+
+
+<!-- =========================================================
+     GRANDE BANNIÈRE
+========================================================= -->
+
+<section class="modern-shop-banner">
+
+    <img
+        src="../assets/images/Banniere-parapharmacie.png"
+        alt="Soins Visage GlowCare Beauty"
+    >
+
+</section>
+
+
+
+<!-- =========================================================
+     PAGE SOINS VISAGE
+========================================================= -->
+
+<main class="modern-shop" id="produits">
+
+
+    <!-- =====================================================
+         INTRODUCTION
+    ====================================================== -->
+
+    <section class="modern-shop-intro">
+
+        <div class="shop-intro-line"></div>
+
+        <p class="shop-eyebrow">
+            SOINS VISAGE
+        </p>
+
+        <h2>
+            Prenez soin de votre
+            <span>visage.</span>
+        </h2>
+
+        <p class="shop-intro-text">
+            Découvrez notre sélection de soins visage,
+            soigneusement choisis pour prendre soin de votre peau
+            et révéler toute sa beauté.
+        </p>
+
+    </section>
+
+
+
+    <!-- =====================================================
+         BARRE RECHERCHE
+    ====================================================== -->
+
+    <section class="modern-shop-controls">
+
+
+        <!-- RECHERCHE -->
+
+        <form
+            action="visage.php"
+            method="GET"
+            class="modern-search"
+        >
+
+            <div class="modern-search-box">
+
+                <span class="modern-search-icon">
+                    🔍
+                </span>
+
+                <input
+                    type="text"
+                    name="recherche"
+                    placeholder="Rechercher un soin visage..."
+                    value="<?= htmlspecialchars($recherche) ?>"
+                >
+
+
+                <?php if ($recherche !== ''): ?>
+
+                    <a
+                        href="visage.php"
+                        class="clear-search"
+                        title="Effacer"
+                    >
+                        ×
+                    </a>
+
+                <?php endif; ?>
+
+            </div>
+
+
+            <button type="submit">
+                Rechercher
+            </button>
+
+        </form>
+
+
+
+        <!-- TRI -->
+
+        <form
+            action="visage.php"
+            method="GET"
+            class="modern-sort"
+        >
+
+            <?php if ($recherche !== ''): ?>
+
+                <input
+                    type="hidden"
+                    name="recherche"
+                    value="<?= htmlspecialchars($recherche) ?>"
+                >
+
+            <?php endif; ?>
+
+
+            <label for="tri">
+                Trier par
+            </label>
+
+
+            <select
+                name="tri"
+                id="tri"
+                onchange="this.form.submit()"
+            >
+
+                <option
+                    value="recent"
+                    <?= $tri === 'recent' ? 'selected' : '' ?>
+                >
+                    Plus récents
+                </option>
+
+
+                <option
+                    value="populaires"
+                    <?= $tri === 'populaires' ? 'selected' : '' ?>
+                >
+                    Plus populaires
+                </option>
+
+
+                <option
+                    value="prix_croissant"
+                    <?= $tri === 'prix_croissant' ? 'selected' : '' ?>
+                >
+                    Prix croissant
+                </option>
+
+
+                <option
+                    value="prix_decroissant"
+                    <?= $tri === 'prix_decroissant' ? 'selected' : '' ?>
+                >
+                    Prix décroissant
+                </option>
+
+            </select>
+
+        </form>
+
+    </section>
+
+
+
+    <!-- =====================================================
+         ENTÊTE DES RÉSULTATS
+    ====================================================== -->
+
+    <section class="modern-results-header">
+
+        <div>
+
+            <p class="results-small-title">
+                SOINS VISAGE
+            </p>
+
+
+            <h3>
+
+                <?php if ($recherche !== ''): ?>
+
+                    Résultats pour
+                    <span>
+                        « <?= htmlspecialchars($recherche) ?> »
+                    </span>
+
+                <?php else: ?>
+
+                    Nos soins visage
+
+                <?php endif; ?>
+
+            </h3>
+
+        </div>
+
+
+        <div class="results-count">
+
+            <strong>
+                <?= count($produits) ?>
+            </strong>
+
+            <span>
+                produit<?= count($produits) > 1 ? 's' : '' ?>
+            </span>
+
+        </div>
+
+    </section>
+
+
+
+    <!-- =====================================================
+         PRODUITS
+    ====================================================== -->
+
+    <?php if (!empty($produits)): ?>
+
+        <section class="modern-products-grid">
+
+
+            <?php foreach ($produits as $produit): ?>
+
+
+                <?php
+
+                $promo = (
+                    !empty($produit['ancien_prix']) &&
+                    $produit['ancien_prix'] > $produit['prix']
+                );
+
+                $rupture = ((int)$produit['stock'] <= 0);
+
+                ?>
+
+
+                <article class="modern-product-card">
+
+
+                    <!-- IMAGE -->
+
+                    <div class="modern-product-image">
+
+
+                        <?php if ($promo): ?>
+
+                            <span class="modern-product-badge promo">
+                                PROMO
+                            </span>
+
+                        <?php elseif ((int)$produit['nouveaute'] === 1): ?>
+
+                            <span class="modern-product-badge new">
+                                NOUVEAU
+                            </span>
+
+                        <?php endif; ?>
+
+
+                        <?php if ($produit['populaire'] == 1): ?>
+
+                            <span class="modern-popular-badge">
+                                ★
+                            </span>
+
+                        <?php endif; ?>
+
+
+                        <img
+                            src="../assets/images/<?= htmlspecialchars($produit['image']) ?>"
+                            alt="<?= htmlspecialchars($produit['nom']) ?>"
+                        >
+
+
+                        <!-- OVERLAY -->
+
+                        <div class="modern-product-overlay">
+
+                            <a
+                                href="../produit.php?id=<?= $produit['id'] ?>"
+                            >
+                                Voir le produit
+                                <span>→</span>
+                            </a>
+
+                        </div>
+
+                    </div>
+
+
+
+                    <!-- INFORMATIONS -->
+
+                    <div class="modern-product-info">
+
+
+                        <?php if (!empty($produit['categorie_nom'])): ?>
+
+                            <p class="modern-product-category">
+
+                                <?= htmlspecialchars($produit['categorie_nom']) ?>
+
+                            </p>
+
+                        <?php endif; ?>
+
+
+                        <h3 class="modern-product-name">
+
+                            <?= htmlspecialchars($produit['nom']) ?>
+
+                        </h3>
+
+
+
+                        <!-- PRIX -->
+
+                        <div class="modern-product-price">
+
+                            <span class="modern-current-price">
+
+                                <?= number_format(
+                                    $produit['prix'],
+                                    0,
+                                    ',',
+                                    ' '
+                                ) ?>
+
+                                <small>FCFA</small>
+
+                            </span>
+
+
+                            <?php if ($promo): ?>
+
+                                <span class="modern-old-price">
+
+                                    <?= number_format(
+                                        $produit['ancien_prix'],
+                                        0,
+                                        ',',
+                                        ' '
+                                    ) ?>
+
+                                    FCFA
+
+                                </span>
+
+                            <?php endif; ?>
+
+                        </div>
+
+
+
+                        <!-- STOCK -->
+
+                        <?php if ($rupture): ?>
+
+                            <p class="modern-stock unavailable">
+
+                                <span></span>
+
+                                Rupture de stock
+
+                            </p>
+
+                        <?php else: ?>
+
+                            <p class="modern-stock available">
+
+                                <span></span>
+
+                                En stock
+
+                            </p>
+
+                        <?php endif; ?>
+
+
+
+                        <!-- =================================================
+                             BOUTONS
+                        ================================================== -->
+
+                        <div class="modern-product-actions">
+
+
+                            <!-- DÉCOUVRIR -->
+
+                            <a
+                                href="../produit.php?id=<?= $produit['id'] ?>"
+                                class="modern-product-button"
+                            >
+
+                                <span>
+                                    Découvrir
+                                </span>
+
+                                <strong>
+                                    →
+                                </strong>
+
+                            </a>
+
+
+
+                            <!-- AJOUTER AU PANIER -->
+
+                            <?php if (!$rupture): ?>
+
+                                <form
+                                    action="../panier.php"
+                                    method="POST"
+                                    class="modern-add-cart-form"
+                                >
+
+                                    <input
+                                        type="hidden"
+                                        name="produit_id"
+                                        value="<?= $produit['id'] ?>"
+                                    >
+
+                                    <input
+                                        type="hidden"
+                                        name="quantite"
+                                        value="1"
+                                    >
+
+                                    <input
+                                        type="hidden"
+                                        name="retour"
+                                        value="<?= htmlspecialchars($_SERVER['REQUEST_URI']) ?>"
+                                    >
+
+                                    <button
+                                        type="submit"
+                                        class="modern-add-cart-button"
+                                    >
+                                        Ajouter au panier
+                                    </button>
+
+                                </form>
+
+                            <?php else: ?>
+
+                                <button
+                                    type="button"
+                                    class="modern-add-cart-button disabled"
+                                    disabled
+                                >
+                                    Rupture
+                                </button>
+
+                            <?php endif; ?>
+
+
+                        </div>
+
+                    </div>
+
+                </article>
+
+
+            <?php endforeach; ?>
+
+
+        </section>
+
+
+    <?php else: ?>
+
+
+        <!-- =================================================
+             AUCUN PRODUIT
+        ================================================== -->
+
+        <section class="modern-empty-shop">
+
+            <div class="empty-shop-icon">
+                🧴
+            </div>
+
+            <p>
+                SOINS VISAGE
+            </p>
+
+            <h2>
+                Aucun produit trouvé
+            </h2>
+
+            <span>
+                Nous n'avons trouvé aucun soin visage
+                correspondant à votre recherche.
+            </span>
+
+            <a href="visage.php">
+                Voir tous les soins visage
+            </a>
+
+        </section>
+
+
+    <?php endif; ?>
+
+
+</main>
+
+
+
+<?php include '../includes/footer.php'; ?>

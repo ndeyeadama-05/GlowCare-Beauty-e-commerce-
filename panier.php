@@ -15,7 +15,7 @@ if (!isset($_SESSION['panier'])) {
 
 
 /* ==============================
-   MODIFIER LE PANIER
+   MODIFIER OU SUPPRIMER
 ============================== */
 
 if (isset($_POST['action'])) {
@@ -26,8 +26,8 @@ if (isset($_POST['action'])) {
 
     if ($action === 'modifier') {
 
-        $produit_id = (int) $_POST['produit_id'];
-        $quantite = (int) $_POST['quantite'];
+        $produit_id = (int) ($_POST['produit_id'] ?? 0);
+        $quantite = (int) ($_POST['quantite'] ?? 1);
 
         if ($quantite < 1) {
             $quantite = 1;
@@ -45,7 +45,7 @@ if (isset($_POST['action'])) {
 
     if ($action === 'supprimer') {
 
-        $produit_id = (int) $_POST['produit_id'];
+        $produit_id = (int) ($_POST['produit_id'] ?? 0);
 
         if (isset($_SESSION['panier'][$produit_id])) {
 
@@ -65,25 +65,76 @@ if (isset($_POST['action'])) {
 
 if (isset($_POST['produit_id']) && !isset($_POST['action'])) {
 
-    $produit_id = (int) $_POST['produit_id'];
-    $quantite = (int) $_POST['quantite'];
+    $produit_id = (int) ($_POST['produit_id'] ?? 0);
+    $quantite = (int) ($_POST['quantite'] ?? 1);
 
     if ($quantite < 1) {
         $quantite = 1;
     }
 
-    if (isset($_SESSION['panier'][$produit_id])) {
 
-        $_SESSION['panier'][$produit_id] += $quantite;
+    /* Vérifier que le produit existe */
 
-    } else {
+    $stmt = $pdo->prepare("
+        SELECT *
+        FROM produits
+        WHERE id = ?
+    ");
 
-        $_SESSION['panier'][$produit_id] = $quantite;
+    $stmt->execute([$produit_id]);
+
+    $produit = $stmt->fetch(PDO::FETCH_ASSOC);
+
+
+    if ($produit) {
+
+        $stock = (int) $produit['stock'];
+
+        $quantite_actuelle =
+            $_SESSION['panier'][$produit_id] ?? 0;
+
+        $nouvelle_quantite =
+            $quantite_actuelle + $quantite;
+
+
+        if ($stock <= 0) {
+
+            $_SESSION['message_panier'] =
+                "Ce produit est en rupture de stock.";
+
+        } elseif ($nouvelle_quantite > $stock) {
+
+            $_SESSION['message_panier'] =
+                "Stock insuffisant. Il reste seulement "
+                . $stock
+                . " exemplaire(s).";
+
+        } else {
+
+            $_SESSION['panier'][$produit_id] =
+                $nouvelle_quantite;
+
+            $_SESSION['message_panier'] =
+                "Produit ajouté au panier.";
+
+        }
 
     }
 
-    header("Location: panier.php");
-    exit;
+
+    /* ==============================
+       RETOUR À LA PAGE PRÉCÉDENTE
+    ============================== */
+
+    $retour = $_POST['retour'] ?? 'panier.php';
+
+if (strpos($retour, '/') === 0) {
+    header("Location: " . $retour);
+} else {
+    header("Location: /" . ltrim($retour, '/'));
+}
+
+exit;
 }
 
 
@@ -131,8 +182,6 @@ include 'includes/header.php';
 
     <?php if (empty($produits_panier)): ?>
 
-        <!-- PANIER VIDE -->
-
         <div class="empty-cart">
 
             <h2>Votre panier est vide</h2>
@@ -150,8 +199,6 @@ include 'includes/header.php';
 
     <?php else: ?>
 
-
-        <!-- TABLEAU DU PANIER -->
 
         <table class="cart-table">
 
@@ -172,7 +219,6 @@ include 'includes/header.php';
 
             <tbody>
 
-
                 <?php foreach ($produits_panier as $produit): ?>
 
                     <?php
@@ -191,9 +237,6 @@ include 'includes/header.php';
 
                     <tr>
 
-
-                        <!-- PRODUIT -->
-
                         <td class="product-cell">
 
                             <img
@@ -208,8 +251,6 @@ include 'includes/header.php';
                         </td>
 
 
-                        <!-- PRIX -->
-
                         <td>
 
                             <?= number_format(
@@ -223,8 +264,6 @@ include 'includes/header.php';
 
                         </td>
 
-
-                        <!-- QUANTITÉ -->
 
                         <td>
 
@@ -262,8 +301,6 @@ include 'includes/header.php';
                         </td>
 
 
-                        <!-- TOTAL PRODUIT -->
-
                         <td>
 
                             <?= number_format(
@@ -277,8 +314,6 @@ include 'includes/header.php';
 
                         </td>
 
-
-                        <!-- SUPPRIMER -->
 
                         <td>
 
@@ -310,19 +345,15 @@ include 'includes/header.php';
 
                         </td>
 
-
                     </tr>
 
 
                 <?php endforeach; ?>
 
-
             </tbody>
 
         </table>
 
-
-        <!-- RÉSUMÉ -->
 
         <div class="cart-summary">
 

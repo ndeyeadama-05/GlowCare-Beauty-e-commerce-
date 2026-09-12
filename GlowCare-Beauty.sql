@@ -127,3 +127,8 @@ VALUES
     'admin@glowcare.com',
     '$2y$10$0ul1p/THgVCLkSj6xwFqfOr9myfyY396sFN/o.iQSe.SuEiaNwF22'
 );
+CREATE TABLE newsletter (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    email VARCHAR(150) NOT NULL UNIQUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);

@@ -1,11 +1,15 @@
 <?php
 
-include 'includes/header.php';
+session_start();
+
 require 'config/database.php';
 
-$id = $_GET['id'] ?? 0;
+$id = (int) ($_GET['id'] ?? 0);
 
-/* ===== RÉCUPÉRER LE PRODUIT ===== */
+if ($id <= 0) {
+    header("Location: boutique.php");
+    exit;
+}
 
 $stmt = $pdo->prepare("
     SELECT *
@@ -17,70 +21,88 @@ $stmt->execute([$id]);
 
 $produit = $stmt->fetch(PDO::FETCH_ASSOC);
 
-/* ===== PRODUIT INTROUVABLE ===== */
-
 if (!$produit) {
-    die("Produit introuvable");
+    header("Location: boutique.php");
+    exit;
+}
+
+$prix = (float) $produit['prix'];
+
+$ancienPrix = isset($produit['ancien_prix'])
+    ? (float) $produit['ancien_prix']
+    : 0;
+
+$stock = (int) $produit['stock'];
+
+
+
+/* =========================================================
+   PRODUITS SIMILAIRES
+========================================================= */
+
+$produitsSimilaires = [];
+
+if (!empty($produit['categorie_id'])) {
+
+    $stmtSimilaires = $pdo->prepare("
+        SELECT produits.*, categories.nom AS categorie_nom
+        FROM produits
+        LEFT JOIN categories
+        ON produits.categorie_id = categories.id
+        WHERE produits.categorie_id = ?
+        AND produits.id != ?
+        ORDER BY produits.id DESC
+        LIMIT 4
+    ");
+
+    $stmtSimilaires->execute([
+        $produit['categorie_id'],
+        $produit['id']
+    ]);
+
+    $produitsSimilaires = $stmtSimilaires->fetchAll(PDO::FETCH_ASSOC);
 }
 
 
-/* ===== PRODUITS SIMILAIRES ===== */
 
-$relatedStmt = $pdo->prepare("
-    SELECT *
-    FROM produits
-    WHERE categorie_id = ?
-    AND id != ?
-    ORDER BY id DESC
-    LIMIT 4
-");
-
-$relatedStmt->execute([
-    $produit['categorie_id'],
-    $produit['id']
-]);
-
-$produits_similaires = $relatedStmt->fetchAll(PDO::FETCH_ASSOC);
+include 'includes/header.php';
 
 ?>
 
-<!-- ===================================================== -->
-<!-- FICHE PRODUIT -->
-<!-- ===================================================== -->
+<link rel="stylesheet" href="/GlowCare-Beauty/assets/css/style.css">
+
+
+<!-- =========================================================
+     PAGE PRODUIT
+========================================================= -->
 
 <section class="product-page">
 
     <div class="product-container">
 
-        <!-- ================= GALERIE ================= -->
+
+        <!-- ==============================
+             GALERIE
+        ============================== -->
 
         <div class="product-gallery">
 
-            <!-- IMAGE PRINCIPALE -->
+            <div class="main-product-image-container">
 
-            <img
-                src="assets/images/<?= htmlspecialchars($produit['image']); ?>"
-                alt="<?= htmlspecialchars($produit['nom']); ?>"
-                class="main-product-image"
-            >
+                <img
+                    src="assets/images/<?= htmlspecialchars($produit['image']) ?>"
+                    alt="<?= htmlspecialchars($produit['nom']) ?>"
+                    class="main-product-image"
+                >
 
-            <!-- MINIATURES -->
+            </div>
+
 
             <div class="product-thumbnails">
 
                 <img
-                    src="assets/images/<?= htmlspecialchars($produit['image']); ?>"
-                    alt="<?= htmlspecialchars($produit['nom']); ?>"
-                >
-
-                <img
-                    src="assets/images/<?= htmlspecialchars($produit['image']); ?>"
-                    alt="<?= htmlspecialchars($produit['nom']); ?>"
-                >
-
-                <img
-                    src="assets/images/<?= htmlspecialchars($produit['image']); ?>"
-                    alt="<?= htmlspecialchars($produit['nom']); ?>"
+                    src="assets/images/<?= htmlspecialchars($produit['image']) ?>"
+                    alt="<?= htmlspecialchars($produit['nom']) ?>"
                 >
 
             </div>
@@ -88,14 +110,20 @@ $produits_similaires = $relatedStmt->fetchAll(PDO::FETCH_ASSOC);
         </div>
 
 
-        <!-- ================= INFORMATIONS ================= -->
+
+        <!-- ==============================
+             INFORMATIONS PRODUIT
+        ============================== -->
 
         <div class="product-info">
 
-            <!-- NOM -->
+            <span class="product-category-label">
+                GlowCare Beauty
+            </span>
+
 
             <h1>
-                <?= htmlspecialchars($produit['nom']); ?>
+                <?= htmlspecialchars($produit['nom']) ?>
             </h1>
 
 
@@ -103,10 +131,10 @@ $produits_similaires = $relatedStmt->fetchAll(PDO::FETCH_ASSOC);
 
             <div class="product-rating">
 
-                ⭐⭐⭐⭐⭐
+                <span>★★★★★</span>
 
-                <span>
-                    (25 avis)
+                <span class="rating-text">
+                    25 avis
                 </span>
 
             </div>
@@ -116,16 +144,19 @@ $produits_similaires = $relatedStmt->fetchAll(PDO::FETCH_ASSOC);
 
             <div class="product-price">
 
-                <?php if (!empty($produit['ancien_prix'])): ?>
+                <?php if (
+                    $ancienPrix > 0 &&
+                    $ancienPrix > $prix
+                ): ?>
 
-                    <span class="old-price">
+                    <span class="product-old-price">
 
                         <?= number_format(
-                            $produit['ancien_prix'],
+                            $ancienPrix,
                             0,
-                            ' ',
+                            ',',
                             ' '
-                        ); ?>
+                        ) ?>
 
                         FCFA
 
@@ -134,14 +165,14 @@ $produits_similaires = $relatedStmt->fetchAll(PDO::FETCH_ASSOC);
                 <?php endif; ?>
 
 
-                <span class="new-price">
+                <span class="product-new-price">
 
                     <?= number_format(
-                        $produit['prix'],
+                        $prix,
                         0,
-                        ' ',
+                        ',',
                         ' '
-                    ); ?>
+                    ) ?>
 
                     FCFA
 
@@ -150,88 +181,140 @@ $produits_similaires = $relatedStmt->fetchAll(PDO::FETCH_ASSOC);
             </div>
 
 
-            <!-- DESCRIPTION COURTE -->
+            <!-- DESCRIPTION -->
 
-            <p class="product-description">
+            <?php if (!empty($produit['description'])): ?>
 
-                <?= nl2br(
-                    htmlspecialchars($produit['description'])
-                ); ?>
+                <div class="product-description">
 
-            </p>
+                    <?= nl2br(
+                        htmlspecialchars($produit['description'])
+                    ) ?>
 
-
-            <!-- STOCK -->
-
-            <?php if ($produit['stock'] > 0): ?>
-
-                <p class="product-stock">
-                    Disponible en stock
-                </p>
-
-            <?php else: ?>
-
-                <p class="product-stock out-of-stock">
-                    Rupture de stock
-                </p>
+                </div>
 
             <?php endif; ?>
 
 
-            <!-- QUANTITÉ -->
+            <!-- STOCK -->
 
-            <div class="quantity-box">
+            <?php if ($stock > 0): ?>
 
-                <button type="button">
-                    -
-                </button>
+                <div class="product-stock available">
 
-                <input
-                    type="number"
-                    value="1"
-                    min="1"
-                    max="<?= $produit['stock']; ?>"
+                    <span></span>
+
+                    En stock
+
+                    (<?= $stock ?> disponible<?= $stock > 1 ? 's' : '' ?>)
+
+                </div>
+
+            <?php else: ?>
+
+                <div class="product-stock unavailable">
+
+                    <span></span>
+
+                    Rupture de stock
+
+                </div>
+
+            <?php endif; ?>
+
+
+            <!-- ==============================
+                 AJOUTER AU PANIER
+            ============================== -->
+
+            <?php if ($stock > 0): ?>
+
+                <form
+                    action="panier.php"
+                    method="POST"
+                    class="product-add-form"
                 >
 
-                <button type="button">
-                    +
+                    <input
+                        type="hidden"
+                        name="produit_id"
+                        value="<?= $produit['id'] ?>"
+                    >
+
+
+                    <div class="quantity-box">
+
+                        <button
+                            type="button"
+                            onclick="decreaseQuantity()"
+                        >
+                            −
+                        </button>
+
+
+                        <input
+                            type="number"
+                            id="quantity"
+                            name="quantite"
+                            value="1"
+                            min="1"
+                            max="<?= $stock ?>"
+                        >
+
+
+                        <button
+                            type="button"
+                            onclick="increaseQuantity(<?= $stock ?>)"
+                        >
+                            +
+                        </button>
+
+                    </div>
+
+
+                    <!-- RETOUR SUR LA PAGE ACTUELLE -->
+
+                    <input
+                        type="hidden"
+                        name="retour"
+                        value="<?= htmlspecialchars($_SERVER['REQUEST_URI']) ?>"
+                    >
+
+
+                    <div class="product-actions">
+
+                        <button
+                            type="submit"
+                            class="add-cart-btn"
+                        >
+                            Ajouter au panier
+                        </button>
+
+
+                        <a
+                            href="https://wa.me/221770000000"
+                            class="whatsapp-btn"
+                            target="_blank"
+                        >
+                            Commander sur WhatsApp
+                        </a>
+
+                    </div>
+
+                </form>
+
+            <?php else: ?>
+
+                <button
+                    type="button"
+                    class="add-cart-btn disabled"
+                    disabled
+                >
+                    Produit indisponible
                 </button>
 
-            </div>
+            <?php endif; ?>
 
-
-            <!-- BOUTONS -->
-
-            <div class="product-actions">
-
-                <?php if ($produit['stock'] > 0): ?>
-
-                    <form action="panier.php" method="POST" class="add-cart-form">
-
-                        <input type="hidden" name="produit_id" value="<?= $produit['id']; ?>">
-                        <input type="number"name="quantite"value="1"min="1">
-                        <button type="submit" class="add-cart-btn">Ajouter au panier</button>
-                    </form>
-
-                    <a
-                        href="#"
-                        class="whatsapp-btn"
-                    >
-                        Commander via WhatsApp
-                    </a>
-
-                <?php else: ?>
-
-                    <button
-                        class="add-cart-btn"
-                        disabled
-                    >
-                        Produit indisponible
-                    </button>
-
-                <?php endif; ?>
-
-            </div>
 
         </div>
 
@@ -240,85 +323,141 @@ $produits_similaires = $relatedStmt->fetchAll(PDO::FETCH_ASSOC);
 </section>
 
 
-<!-- ===================================================== -->
-<!-- DESCRIPTION DÉTAILLÉE -->
-<!-- ===================================================== -->
+
+<!-- =========================================================
+     DESCRIPTION
+========================================================= -->
+
+<?php if (!empty($produit['description'])): ?>
 
 <section class="product-details">
 
     <h2>
-        Description
+        Description du produit
     </h2>
 
-    <div class="product-details-content">
+    <p>
 
-        <p>
+        <?= nl2br(
+            htmlspecialchars($produit['description'])
+        ) ?>
 
-            <?= nl2br(
-                htmlspecialchars($produit['description'])
-            ); ?>
-
-        </p>
-
-    </div>
+    </p>
 
 </section>
 
+<?php endif; ?>
 
-<!-- ===================================================== -->
-<!-- PRODUITS SIMILAIRES -->
-<!-- ===================================================== -->
 
-<section class="related-products">
+
+<!-- =========================================================
+     PRODUITS SIMILAIRES
+========================================================= -->
+
+<?php if (!empty($produitsSimilaires)): ?>
+
+<section class="similar-products">
 
     <h2>
         Produits similaires
     </h2>
 
+    <div class="similar-products-grid">
 
-    <div class="products-grid">
+        <?php foreach ($produitsSimilaires as $produitSimilaire): ?>
 
-        <?php if (!empty($produits_similaires)): ?>
+            <?php
+
+            $promoSimilaire = (
+                !empty($produitSimilaire['ancien_prix']) &&
+                $produitSimilaire['ancien_prix'] > $produitSimilaire['prix']
+            );
+
+            $ruptureSimilaire = (
+                (int) $produitSimilaire['stock'] <= 0
+            );
+
+            ?>
+
+            <article class="similar-product-card">
 
 
-            <?php foreach ($produits_similaires as $similaire): ?>
+                <!-- IMAGE -->
 
-                <div class="product-card">
+                <div class="similar-product-image">
 
+                    <?php if ($promoSimilaire): ?>
 
-                    <!-- IMAGE -->
+                        <span class="similar-product-badge">
+                            PROMO
+                        </span>
+
+                    <?php endif; ?>
+
 
                     <img
-                        src="assets/images/<?= htmlspecialchars($similaire['image']); ?>"
-                        alt="<?= htmlspecialchars($similaire['nom']); ?>"
+                        src="assets/images/<?= htmlspecialchars($produitSimilaire['image']) ?>"
+                        alt="<?= htmlspecialchars($produitSimilaire['nom']) ?>"
                     >
 
+                </div>
 
-                    <!-- NOM -->
 
-                    <h3>
+                <!-- INFORMATIONS -->
+
+                <div class="similar-product-info">
+
+
+                    <?php if (!empty($produitSimilaire['categorie_nom'])): ?>
+
+                        <p class="similar-product-category">
+
+                            <?= htmlspecialchars(
+                                $produitSimilaire['categorie_nom']
+                            ) ?>
+
+                        </p>
+
+                    <?php endif; ?>
+
+
+                    <h3 class="similar-product-name">
 
                         <?= htmlspecialchars(
-                            $similaire['nom']
-                        ); ?>
+                            $produitSimilaire['nom']
+                        ) ?>
 
                     </h3>
 
 
                     <!-- PRIX -->
 
-                    <div class="price">
+                    <div class="similar-product-price">
 
-                        <?php if (!empty($similaire['ancien_prix'])): ?>
+                        <span class="similar-current-price">
 
-                            <span class="old-price">
+                            <?= number_format(
+                                $produitSimilaire['prix'],
+                                0,
+                                ',',
+                                ' '
+                            ) ?>
+
+                            <small>FCFA</small>
+
+                        </span>
+
+
+                        <?php if ($promoSimilaire): ?>
+
+                            <span class="similar-old-price">
 
                                 <?= number_format(
-                                    $similaire['ancien_prix'],
+                                    $produitSimilaire['ancien_prix'],
                                     0,
-                                    ' ',
+                                    ',',
                                     ' '
-                                ); ?>
+                                ) ?>
 
                                 FCFA
 
@@ -326,49 +465,102 @@ $produits_similaires = $relatedStmt->fetchAll(PDO::FETCH_ASSOC);
 
                         <?php endif; ?>
 
-
-                        <span class="new-price">
-
-                            <?= number_format(
-                                $similaire['prix'],
-                                0,
-                                ' ',
-                                ' '
-                            ); ?>
-
-                            FCFA
-
-                        </span>
-
                     </div>
+
+
+                    <!-- STOCK -->
+
+                    <?php if ($ruptureSimilaire): ?>
+
+                        <p class="similar-stock unavailable">
+
+                            <span></span>
+
+                            Rupture de stock
+
+                        </p>
+
+                    <?php else: ?>
+
+                        <p class="similar-stock available">
+
+                            <span></span>
+
+                            En stock
+
+                        </p>
+
+                    <?php endif; ?>
 
 
                     <!-- BOUTON -->
 
                     <a
-                        href="produit.php?id=<?= $similaire['id']; ?>"
-                        class="product-btn"
+                        href="produit.php?id=<?= $produitSimilaire['id'] ?>"
+                        class="similar-product-button"
                     >
-                        Découvrir
+                        <span>Découvrir</span>
+
+                        <strong>→</strong>
+
                     </a>
 
 
                 </div>
 
-            <?php endforeach; ?>
+            </article>
 
-
-        <?php else: ?>
-
-            <p>
-                Aucun produit similaire pour le moment.
-            </p>
-
-        <?php endif; ?>
+        <?php endforeach; ?>
 
     </div>
 
 </section>
 
+<?php endif; ?>
+
+
+
+<!-- =========================================================
+     JAVASCRIPT QUANTITÉ
+========================================================= -->
+
+<script>
+
+function decreaseQuantity() {
+
+    const quantity = document.getElementById('quantity');
+
+    let value = parseInt(quantity.value);
+
+    if (value > 1) {
+
+        quantity.value = value - 1;
+
+    }
+
+}
+
+
+function increaseQuantity(stock) {
+
+    const quantity = document.getElementById('quantity');
+
+    let value = parseInt(quantity.value);
+
+    if (value < stock) {
+
+        quantity.value = value + 1;
+
+    }
+
+}
+
+</script>
+
+
+
+<!-- =========================================================
+     FOOTER
+========================================================= -->
 
 <?php include 'includes/footer.php'; ?>
