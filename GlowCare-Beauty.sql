@@ -65,6 +65,9 @@ CREATE TABLE paiements (
     methode VARCHAR(50),
     statut VARCHAR(50) DEFAULT 'En attente',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    transaction_id VARCHAR(255) NULL,
+    reference VARCHAR(255) NULL,
+    date_paiement DATETIME NULL;
 
     FOREIGN KEY (commande_id)
     REFERENCES commandes(id)

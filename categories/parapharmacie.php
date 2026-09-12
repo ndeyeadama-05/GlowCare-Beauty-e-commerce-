@@ -120,22 +120,19 @@ $produits = $stmt->fetchAll(PDO::FETCH_ASSOC);
      GRANDE BANNIÈRE
 ========================================================= -->
 
-<section class="modern-shop-banner">
 
-    <img
-        src="../assets/images/Banniere-parapharmacie.png"
-        alt="Soins Visage GlowCare Beauty"
-    >
+<section class="hero">
+
+    <img src="../assets/images/Banniere-parapharmacie.png" alt="GlowCare Beauty" class="hero-image">
 
 </section>
-
 
 
 <!-- =========================================================
      PAGE SOINS VISAGE
 ========================================================= -->
 
-<main class="modern-shop" id="produits">
+<main class="modern-shop">
 
 
     <!-- =====================================================
@@ -174,11 +171,7 @@ $produits = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         <!-- RECHERCHE -->
 
-        <form
-            action="visage.php"
-            method="GET"
-            class="modern-search"
-        >
+        <form action="parapharmacie.php#produits" method="GET" class="modern-search">
 
             <div class="modern-search-box">
 
@@ -186,21 +179,13 @@ $produits = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     🔍
                 </span>
 
-                <input
-                    type="text"
-                    name="recherche"
-                    placeholder="Rechercher un soin visage..."
-                    value="<?= htmlspecialchars($recherche) ?>"
-                >
+                <input type="text" name="recherche" placeholder="Rechercher un soin visage..."
+                    value="<?= htmlspecialchars($recherche) ?>">
 
 
                 <?php if ($recherche !== ''): ?>
 
-                    <a
-                        href="visage.php"
-                        class="clear-search"
-                        title="Effacer"
-                    >
+                    <a href="parapharmacie.php#produits" class="clear-search" title="Effacer">
                         ×
                     </a>
 
@@ -219,19 +204,11 @@ $produits = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         <!-- TRI -->
 
-        <form
-            action="visage.php"
-            method="GET"
-            class="modern-sort"
-        >
+        <form action="parapharmacie.php#produits" method="GET" class="modern-sort">
 
             <?php if ($recherche !== ''): ?>
 
-                <input
-                    type="hidden"
-                    name="recherche"
-                    value="<?= htmlspecialchars($recherche) ?>"
-                >
+                <input type="hidden" name="recherche" value="<?= htmlspecialchars($recherche) ?>">
 
             <?php endif; ?>
 
@@ -241,40 +218,24 @@ $produits = $stmt->fetchAll(PDO::FETCH_ASSOC);
             </label>
 
 
-            <select
-                name="tri"
-                id="tri"
-                onchange="this.form.submit()"
-            >
+            <select name="tri" id="tri">
 
-                <option
-                    value="recent"
-                    <?= $tri === 'recent' ? 'selected' : '' ?>
-                >
+                <option value="recent" <?= $tri === 'recent' ? 'selected' : '' ?>>
                     Plus récents
                 </option>
 
 
-                <option
-                    value="populaires"
-                    <?= $tri === 'populaires' ? 'selected' : '' ?>
-                >
+                <option value="populaires" <?= $tri === 'populaires' ? 'selected' : '' ?>>
                     Plus populaires
                 </option>
 
 
-                <option
-                    value="prix_croissant"
-                    <?= $tri === 'prix_croissant' ? 'selected' : '' ?>
-                >
+                <option value="prix_croissant" <?= $tri === 'prix_croissant' ? 'selected' : '' ?>>
                     Prix croissant
                 </option>
 
 
-                <option
-                    value="prix_decroissant"
-                    <?= $tri === 'prix_decroissant' ? 'selected' : '' ?>
-                >
+                <option value="prix_decroissant" <?= $tri === 'prix_decroissant' ? 'selected' : '' ?>>
                     Prix décroissant
                 </option>
 
@@ -341,7 +302,7 @@ $produits = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     <?php if (!empty($produits)): ?>
 
-        <section class="modern-products-grid">
+        <section class="modern-products-grid" id="produits">
 
 
             <?php foreach ($produits as $produit): ?>
@@ -354,7 +315,7 @@ $produits = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     $produit['ancien_prix'] > $produit['prix']
                 );
 
-                $rupture = ((int)$produit['stock'] <= 0);
+                $rupture = ((int) $produit['stock'] <= 0);
 
                 ?>
 
@@ -373,7 +334,7 @@ $produits = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                 PROMO
                             </span>
 
-                        <?php elseif ((int)$produit['nouveaute'] === 1): ?>
+                        <?php elseif ((int) $produit['nouveaute'] === 1): ?>
 
                             <span class="modern-product-badge new">
                                 NOUVEAU
@@ -391,19 +352,15 @@ $produits = $stmt->fetchAll(PDO::FETCH_ASSOC);
                         <?php endif; ?>
 
 
-                        <img
-                            src="../assets/images/<?= htmlspecialchars($produit['image']) ?>"
-                            alt="<?= htmlspecialchars($produit['nom']) ?>"
-                        >
+                        <img src="../assets/images/<?= htmlspecialchars($produit['image']) ?>"
+                            alt="<?= htmlspecialchars($produit['nom']) ?>">
 
 
                         <!-- OVERLAY -->
 
                         <div class="modern-product-overlay">
 
-                            <a
-                                href="../produit.php?id=<?= $produit['id'] ?>"
-                            >
+                            <a href="../produit.php?id=<?= $produit['id'] ?>">
                                 Voir le produit
                                 <span>→</span>
                             </a>
@@ -512,10 +469,7 @@ $produits = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
                             <!-- DÉCOUVRIR -->
 
-                            <a
-                                href="../produit.php?id=<?= $produit['id'] ?>"
-                                class="modern-product-button"
-                            >
+                            <a href="../produit.php?id=<?= $produit['id'] ?>" class="modern-product-button">
 
                                 <span>
                                     Découvrir
@@ -533,34 +487,15 @@ $produits = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
                             <?php if (!$rupture): ?>
 
-                                <form
-                                    action="../panier.php"
-                                    method="POST"
-                                    class="modern-add-cart-form"
-                                >
+                                <form action="../panier.php" method="POST" class="modern-add-cart-form">
 
-                                    <input
-                                        type="hidden"
-                                        name="produit_id"
-                                        value="<?= $produit['id'] ?>"
-                                    >
+                                    <input type="hidden" name="produit_id" value="<?= $produit['id'] ?>">
 
-                                    <input
-                                        type="hidden"
-                                        name="quantite"
-                                        value="1"
-                                    >
+                                    <input type="hidden" name="quantite" value="1">
 
-                                    <input
-                                        type="hidden"
-                                        name="retour"
-                                        value="<?= htmlspecialchars($_SERVER['REQUEST_URI']) ?>"
-                                    >
+                                    <input type="hidden" name="retour" value="<?= htmlspecialchars($_SERVER['REQUEST_URI']) ?>">
 
-                                    <button
-                                        type="submit"
-                                        class="modern-add-cart-button"
-                                    >
+                                    <button type="submit" class="modern-add-cart-button">
                                         Ajouter au panier
                                     </button>
 
@@ -568,11 +503,7 @@ $produits = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
                             <?php else: ?>
 
-                                <button
-                                    type="button"
-                                    class="modern-add-cart-button disabled"
-                                    disabled
-                                >
+                                <button type="button" class="modern-add-cart-button disabled" disabled>
                                     Rupture
                                 </button>
 
@@ -618,7 +549,7 @@ $produits = $stmt->fetchAll(PDO::FETCH_ASSOC);
                 correspondant à votre recherche.
             </span>
 
-            <a href="visage.php">
+            <a href="parapharmacie.php#produits">
                 Voir tous les soins visage
             </a>
 

@@ -4,6 +4,9 @@ session_start();
 
 include 'config/database.php';
 
+$isAjaxRequest = isset($_SERVER['HTTP_X_REQUESTED_WITH'])
+    && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest';
+
 
 /* =========================================================
    INITIALISER LE PANIER
@@ -17,9 +20,6 @@ if (!isset($_SESSION['panier'])) {
 /* =========================================================
    AJOUTER AU PANIER
 ========================================================= */
-
-$messagePanier = '';
-$typePanier = '';
 
 if (
     $_SERVER['REQUEST_METHOD'] === 'POST'
@@ -47,8 +47,8 @@ if (
 
     if (!$produitPanier) {
 
-        $messagePanier = "Produit introuvable.";
-        $typePanier = "error";
+        $_SESSION['message_panier'] =
+            "Produit introuvable.";
 
     } else {
 
@@ -63,31 +63,46 @@ if (
 
         if ($stock <= 0) {
 
-            $messagePanier =
+            $_SESSION['message_panier'] =
                 "Ce produit est en rupture de stock.";
-
-            $typePanier = "error";
 
         } elseif ($nouvelleQuantite > $stock) {
 
-            $messagePanier =
+            $_SESSION['message_panier'] =
                 "Stock insuffisant. Il reste seulement "
                 . $stock
                 . " exemplaire(s).";
-
-            $typePanier = "error";
 
         } else {
 
             $_SESSION['panier'][$produit_id] =
                 $nouvelleQuantite;
 
-            $messagePanier =
+            $_SESSION['message_panier'] =
                 "Produit ajouté au panier.";
-
-            $typePanier = "success";
         }
     }
+
+
+    /* ============================================
+       RETOUR SUR LA PAGE D'ACCUEIL
+    ============================================ */
+
+    if ($isAjaxRequest) {
+        $messagePanierAjax = $_SESSION['message_panier'] ?? '';
+        unset($_SESSION['message_panier']);
+
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode([
+            'success' => true,
+            'message' => $messagePanierAjax,
+            'cartCount' => array_sum($_SESSION['panier'])
+        ]);
+        exit;
+    }
+
+    header("Location: /index.php");
+    exit;
 }
 
 
@@ -151,6 +166,16 @@ if (
             }
         }
     }
+
+    if ($isAjaxRequest) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode([
+            'success' => true,
+            'message' => $messageNewsletter,
+            'type' => $typeNewsletter
+        ]);
+        exit;
+    }
 }
 
 
@@ -205,36 +230,12 @@ include 'includes/header.php';
 
 
 <!-- =========================================================
-     MESSAGE PANIER
-========================================================= -->
-
-<?php if (!empty($messagePanier)): ?>
-
-    <div class="cart-notification <?= htmlspecialchars($typePanier) ?>">
-
-        <?= htmlspecialchars($messagePanier) ?>
-
-    </div>
-
-<?php endif; ?>
-
-
-<!-- =========================================================
      HERO
 ========================================================= -->
 
 <section class="hero">
 
-    <img
-        src="assets/images/banner-accueil.webp"
-        alt="GlowCare Beauty"
-        class="hero-image"
-    >
-
-    <a href="boutique.php" class="hero-btn">
-        Découvrir la boutique
-        <span>↓</span>
-    </a>
+    <img src="assets/images/banner-accueil.webp" alt="GlowCare Beauty" class="hero-image">
 
 </section>
 
@@ -250,72 +251,54 @@ include 'includes/header.php';
     <div class="categories-grid">
 
 
-        <a href="categorie.php?id=1" class="category-card">
+        <a href="categories/visage.php" class="category-card">
 
-            <img
-                src="assets/images/Section-visage.png"
-                alt="Soins Visage"
-            >
+            <img src="assets/images/Section-visage.png" alt="Soins Visage">
 
             <span>Soins Visage</span>
 
         </a>
 
 
-        <a href="categorie.php?id=3" class="category-card">
+        <a href="categories/cheveux.php" class="category-card">
 
-            <img
-                src="assets/images/Section-cheuveux.png"
-                alt="Soins Cheveux"
-            >
+            <img src="assets/images/Section-cheuveux.png" alt="Soins Cheveux">
 
             <span>Soins Cheveux</span>
 
         </a>
 
 
-        <a href="categorie.php?id=5" class="category-card">
+        <a href="categories/parapharmacie.php" class="category-card">
 
-            <img
-                src="assets/images/Section-parapharma.png"
-                alt="Parapharmacie"
-            >
+            <img src="assets/images/Section-parapharma.png" alt="Parapharmacie">
 
             <span>Parapharmacie</span>
 
         </a>
 
 
-        <a href="categorie.php?id=4" class="category-card">
+        <a href="categories/skincare-coreen.php" class="category-card">
 
-            <img
-                src="assets/images/section-coreen-2.png"
-                alt="Skin Care Coréen"
-            >
+            <img src="assets/images/section-coreen-2.png" alt="Skin Care Coréen">
 
             <span>Skin Care Coréen</span>
 
         </a>
 
 
-        <a href="categorie.php?id=6" class="category-card">
+        <a href="categories/maquillage.php" class="category-card">
 
-            <img
-                src="assets/images/Section-maquillage.png"
-                alt="Maquillage"
-            >
+            <img src="assets/images/Section-maquillage.png" alt="Maquillage">
 
             <span>Maquillage</span>
 
         </a>
 
 
-        <a href="categorie.php?id=2" class="category-card">
+        <a href="categories/corps.php" class="category-card">
 
-            <img
-                src="assets/images/Section-corp.png"
-                alt="Corps"
-            >
+            <img src="assets/images/Section-corp.png" alt="Corps">
 
             <span>Corps</span>
 
@@ -353,6 +336,7 @@ include 'includes/header.php';
 
                 ?>
 
+
                 <article class="modern-product-card">
 
 
@@ -370,10 +354,8 @@ include 'includes/header.php';
                         <?php endif; ?>
 
 
-                        <img
-                            src="assets/images/<?= htmlspecialchars($produit['image']) ?>"
-                            alt="<?= htmlspecialchars($produit['nom']) ?>"
-                        >
+                        <img src="assets/images/<?= htmlspecialchars($produit['image']) ?>"
+                            alt="<?= htmlspecialchars($produit['nom']) ?>">
 
 
                         <div class="modern-product-overlay">
@@ -473,10 +455,7 @@ include 'includes/header.php';
                         <div class="modern-product-actions">
 
 
-                            <a
-                                href="produit.php?id=<?= $produit['id'] ?>"
-                                class="modern-product-button"
-                            >
+                            <a href="produit.php?id=<?= $produit['id'] ?>" class="modern-product-button">
 
                                 <span>Découvrir</span>
 
@@ -487,28 +466,13 @@ include 'includes/header.php';
 
                             <?php if (!$rupture): ?>
 
-                                <form
-                                    action="index.php"
-                                    method="POST"
-                                    class="modern-add-cart-form"
-                                >
+                                <form action="index.php" method="POST" class="modern-add-cart-form">
 
-                                    <input
-                                        type="hidden"
-                                        name="produit_id"
-                                        value="<?= $produit['id'] ?>"
-                                    >
+                                    <input type="hidden" name="produit_id" value="<?= $produit['id'] ?>">
 
-                                    <input
-                                        type="hidden"
-                                        name="quantite"
-                                        value="1"
-                                    >
+                                    <input type="hidden" name="quantite" value="1">
 
-                                    <button
-                                        type="submit"
-                                        class="modern-add-cart-button"
-                                    >
+                                    <button type="submit" class="modern-add-cart-button">
                                         Ajouter au panier
                                     </button>
 
@@ -516,11 +480,7 @@ include 'includes/header.php';
 
                             <?php else: ?>
 
-                                <button
-                                    type="button"
-                                    class="modern-add-cart-button disabled"
-                                    disabled
-                                >
+                                <button type="button" class="modern-add-cart-button disabled" disabled>
                                     Rupture
                                 </button>
 
@@ -595,10 +555,8 @@ include 'includes/header.php';
                         <?php endif; ?>
 
 
-                        <img
-                            src="assets/images/<?= htmlspecialchars($produit['image']) ?>"
-                            alt="<?= htmlspecialchars($produit['nom']) ?>"
-                        >
+                        <img src="assets/images/<?= htmlspecialchars($produit['image']) ?>"
+                            alt="<?= htmlspecialchars($produit['nom']) ?>">
 
 
                         <div class="modern-product-overlay">
@@ -698,10 +656,7 @@ include 'includes/header.php';
                         <div class="modern-product-actions">
 
 
-                            <a
-                                href="produit.php?id=<?= $produit['id'] ?>"
-                                class="modern-product-button"
-                            >
+                            <a href="produit.php?id=<?= $produit['id'] ?>" class="modern-product-button">
 
                                 <span>Découvrir</span>
 
@@ -712,28 +667,13 @@ include 'includes/header.php';
 
                             <?php if (!$rupture): ?>
 
-                                <form
-                                    action="index.php"
-                                    method="POST"
-                                    class="modern-add-cart-form"
-                                >
+                                <form action="index.php" method="POST" class="modern-add-cart-form">
 
-                                    <input
-                                        type="hidden"
-                                        name="produit_id"
-                                        value="<?= $produit['id'] ?>"
-                                    >
+                                    <input type="hidden" name="produit_id" value="<?= $produit['id'] ?>">
 
-                                    <input
-                                        type="hidden"
-                                        name="quantite"
-                                        value="1"
-                                    >
+                                    <input type="hidden" name="quantite" value="1">
 
-                                    <button
-                                        type="submit"
-                                        class="modern-add-cart-button"
-                                    >
+                                    <button type="submit" class="modern-add-cart-button">
                                         Ajouter au panier
                                     </button>
 
@@ -741,11 +681,7 @@ include 'includes/header.php';
 
                             <?php else: ?>
 
-                                <button
-                                    type="button"
-                                    class="modern-add-cart-button disabled"
-                                    disabled
-                                >
+                                <button type="button" class="modern-add-cart-button disabled" disabled>
                                     Rupture
                                 </button>
 
@@ -873,18 +809,9 @@ include 'includes/header.php';
         </p>
 
 
-        <form
-            class="newsletter-form"
-            method="post"
-            action=""
-        >
+        <form class="newsletter-form" method="post" action="">
 
-            <input
-                type="email"
-                name="newsletter_email"
-                placeholder="Votre adresse email"
-                required
-            >
+            <input type="email" name="newsletter_email" placeholder="Votre adresse email" required>
 
             <button type="submit">
                 S'abonner

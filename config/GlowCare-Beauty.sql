@@ -65,8 +65,73 @@ CREATE TABLE paiements (
     methode VARCHAR(50),
     statut VARCHAR(50) DEFAULT 'En attente',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    transaction_id VARCHAR(255) NULL,
+    reference VARCHAR(255) NULL,
+    date_paiement DATETIME NULL;
 
     FOREIGN KEY (commande_id)
     REFERENCES commandes(id)
     ON DELETE CASCADE
+);
+INSERT INTO categories (nom, image) VALUES
+('Soins Visage', 'Section-visage.png'),
+('Corps', 'Section-corp.png'),
+('Soins Cheveux', 'Section-cheuveux.png'),
+('Skin Care Coréen', 'section-coreen-2.png'),
+('Parapharmacie', 'Section-parapharma.png'),
+('Maquillage', 'Section-maquillage.png');
+
+INSERT INTO produits
+(categorie_id, nom, description, prix, ancien_prix, image, stock, populaire, nouveaute)
+
+VALUES
+
+(1,
+'Crème Hydratante',
+'Crème visage hydratante',
+18000,
+25000,
+'produit-1.png',
+50,
+1,
+1),
+
+(1,
+'Sérum Vitamine C',
+'Sérum éclat du visage',
+22000,
+NULL,
+'produit-2.png',
+30,
+1,
+0),
+
+(2,
+'Lait Corporel',
+'Soin hydratant corps',
+15000,
+NULL,
+'produit-3.png',
+20,
+0,
+1);
+CREATE TABLE administrateurs (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    nom VARCHAR(100) NOT NULL,
+    email VARCHAR(150) NOT NULL UNIQUE,
+    mot_de_passe VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+INSERT INTO administrateurs
+(nom, email, mot_de_passe)
+VALUES
+(
+    'Administrateur',
+    'admin@glowcare.com',
+    '$2y$10$0ul1p/THgVCLkSj6xwFqfOr9myfyY396sFN/o.iQSe.SuEiaNwF22'
+);
+CREATE TABLE newsletter (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    email VARCHAR(150) NOT NULL UNIQUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );

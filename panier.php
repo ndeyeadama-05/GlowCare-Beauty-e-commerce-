@@ -4,6 +4,9 @@ session_start();
 
 require 'config/database.php';
 
+$isAjaxRequest = isset($_SERVER['HTTP_X_REQUESTED_WITH'])
+    && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest';
+
 
 /* ==============================
    INITIALISER LE PANIER
@@ -52,6 +55,15 @@ if (isset($_POST['action'])) {
             unset($_SESSION['panier'][$produit_id]);
 
         }
+    }
+
+    if ($isAjaxRequest) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode([
+            'success' => true,
+            'cartCount' => array_sum($_SESSION['panier'])
+        ]);
+        exit;
     }
 
     header("Location: panier.php");
@@ -126,15 +138,28 @@ if (isset($_POST['produit_id']) && !isset($_POST['action'])) {
        RETOUR À LA PAGE PRÉCÉDENTE
     ============================== */
 
+    if ($isAjaxRequest) {
+        $messagePanierAjax = $_SESSION['message_panier'] ?? '';
+        unset($_SESSION['message_panier']);
+
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode([
+            'success' => true,
+            'message' => $messagePanierAjax,
+            'cartCount' => array_sum($_SESSION['panier'])
+        ]);
+        exit;
+    }
+
     $retour = $_POST['retour'] ?? 'panier.php';
 
-if (strpos($retour, '/') === 0) {
-    header("Location: " . $retour);
-} else {
-    header("Location: /" . ltrim($retour, '/'));
-}
+    if (strpos($retour, '/') === 0) {
+        header("Location: " . $retour);
+    } else {
+        header("Location: /" . ltrim($retour, '/'));
+    }
 
-exit;
+    exit;
 }
 
 
@@ -179,6 +204,12 @@ include 'includes/header.php';
 
     <h1>Mon Panier</h1>
 
+    <?php if (!empty($_SESSION['message_panier'])): ?>
+        <div class="cart-success-message">
+            ✓ <?= htmlspecialchars($_SESSION['message_panier']); ?>
+        </div>
+        <?php unset($_SESSION['message_panier']); ?>
+    <?php endif; ?>
 
     <?php if (empty($produits_panier)): ?>
 
@@ -239,10 +270,8 @@ include 'includes/header.php';
 
                         <td class="product-cell">
 
-                            <img
-                                src="assets/images/<?= htmlspecialchars($produit['image']); ?>"
-                                alt="<?= htmlspecialchars($produit['nom']); ?>"
-                            >
+                            <img src="assets/images/<?= htmlspecialchars($produit['image']); ?>"
+                                alt="<?= htmlspecialchars($produit['nom']); ?>">
 
                             <span>
                                 <?= htmlspecialchars($produit['nom']); ?>
@@ -267,30 +296,13 @@ include 'includes/header.php';
 
                         <td>
 
-                            <form
-                                action="panier.php"
-                                method="POST"
-                                class="quantity-form"
-                            >
+                            <form action="panier.php" method="POST" class="quantity-form">
 
-                                <input
-                                    type="hidden"
-                                    name="action"
-                                    value="modifier"
-                                >
+                                <input type="hidden" name="action" value="modifier">
 
-                                <input
-                                    type="hidden"
-                                    name="produit_id"
-                                    value="<?= $id; ?>"
-                                >
+                                <input type="hidden" name="produit_id" value="<?= $id; ?>">
 
-                                <input
-                                    type="number"
-                                    name="quantite"
-                                    value="<?= $quantite; ?>"
-                                    min="1"
-                                >
+                                <input type="number" name="quantite" value="<?= $quantite; ?>" min="1">
 
                                 <button type="submit">
                                     Modifier
@@ -317,27 +329,13 @@ include 'includes/header.php';
 
                         <td>
 
-                            <form
-                                action="panier.php"
-                                method="POST"
-                            >
+                            <form action="panier.php" method="POST">
 
-                                <input
-                                    type="hidden"
-                                    name="action"
-                                    value="supprimer"
-                                >
+                                <input type="hidden" name="action" value="supprimer">
 
-                                <input
-                                    type="hidden"
-                                    name="produit_id"
-                                    value="<?= $id; ?>"
-                                >
+                                <input type="hidden" name="produit_id" value="<?= $id; ?>">
 
-                                <button
-                                    type="submit"
-                                    class="remove-btn"
-                                >
+                                <button type="submit" class="remove-btn">
                                     ✕
                                 </button>
 
@@ -373,10 +371,7 @@ include 'includes/header.php';
             </h3>
 
 
-            <a
-                href="checkout.php"
-                class="checkout-btn"
-            >
+            <a href="checkout.php" class="checkout-btn">
                 Passer la commande
             </a>
 
