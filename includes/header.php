@@ -81,7 +81,7 @@ if ($messagePanier !== '') {
 
             <a href="/index.php">
 
-                <img src="/assets/images/logo_rose.png" alt="GlowCare Beauty">
+                <img src="/assets/images/logo_rose_trans.png" alt="GlowCare Beauty">
 
             </a>
 

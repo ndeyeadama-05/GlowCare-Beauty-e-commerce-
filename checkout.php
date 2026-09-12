@@ -22,13 +22,13 @@ if ($etape === 'succes') {
 
     <link rel="stylesheet" href="/assets/css/style.css">
 
-    <section class="checkout-page">
+    <section class="checkout-page checkout-success-page">
 
         <h1>Finaliser ma commande</h1>
 
         <div class="checkout-container">
 
-            <div class="checkout-form">
+            <div class="checkout-form checkout-success-card">
 
                 <h2>Commande confirmée 🎉</h2>
 
@@ -52,7 +52,7 @@ if ($etape === 'succes') {
                     <strong>en attente de paiement.</strong>
                 </p>
 
-                <a href="boutique.php" class="checkout-submit">
+                <a href="boutique.php" class="checkout-submit checkout-success-button">
                     Retour à la boutique
                 </a>
 
