@@ -159,12 +159,12 @@ if ($messagePanier !== '') {
                  ================================= -->
 
                 <form class="search-form" method="GET" action="/boutique.php#produits">
-    <input type="text" name="recherche" placeholder="Rechercher un produit...">
+                    <input type="text" name="recherche" placeholder="Rechercher un produit...">
 
-    <button type="submit" aria-label="Rechercher">
-        <i class="fas fa-search search-icon-mobile"></i>
-    </button>
-</form>
+                    <button type="submit" aria-label="Rechercher">
+                        <i class="fas fa-search search-icon-mobile"></i>
+                    </button>
+                </form>
 
 
 

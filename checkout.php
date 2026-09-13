@@ -139,7 +139,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (
             !in_array($paiement, [
                 'orange_money',
-                'paypal',
+                'wave',
                 'carte'
             ])
         ) {
@@ -488,41 +488,37 @@ include 'includes/header.php';
 
                     <input type="hidden" name="action" value="paiement">
 
-                    <div class="payment-options">
+                   <div class="payment-options">
 
-                        <label class="payment-option">
+    <label class="payment-option">
+        <input
+            type="radio"
+            name="paiement"
+            value="orange_money"
+            required
+        >
+        <span>🟠 Orange Money</span>
+    </label>
 
-                            <input type="radio" name="paiement" value="orange_money" required>
+    <label class="payment-option">
+        <input
+            type="radio"
+            name="paiement"
+            value="wave"
+        >
+        <span>🔵 Wave</span>
+    </label>
 
-                            <span>
-                                Orange Money
-                            </span>
+    <label class="payment-option">
+        <input
+            type="radio"
+            name="paiement"
+            value="carte"
+        >
+        <span>💳 Carte bancaire</span>
+    </label>
 
-                        </label>
-
-
-                        <label class="payment-option">
-
-                            <input type="radio" name="paiement" value="paypal">
-
-                            <span>
-                                PayPal
-                            </span>
-
-                        </label>
-
-
-                        <label class="payment-option">
-
-                            <input type="radio" name="paiement" value="carte">
-
-                            <span>
-                                Carte bancaire
-                            </span>
-
-                        </label>
-
-                    </div>
+</div>
 
 
                     <button type="submit" class="checkout-submit">
@@ -569,7 +565,7 @@ include 'includes/header.php';
                             'paypal'
                         ) {
 
-                            echo 'PayPal';
+                            echo 'wave';
 
                         } else {
 
