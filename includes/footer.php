@@ -3,12 +3,15 @@
     <div class="footer-container">
 
         <div class="footer-col">
-            <img src="/assets/images/logo_rose_trans.png" alt="GlowCare Beauty">
-            <p>
-                Révélez votre éclat naturel avec nos soins de beauté
-                sélectionnés avec soin.
-            </p>
-        </div>
+    <div class="footer-logo">
+        <img src="/assets/images/logo_rose_trans.png" alt="GlowCare Beauty">
+    </div>
+
+    <p>
+        Révélez votre éclat naturel avec nos soins de beauté
+        sélectionnés avec soin.
+    </p>
+</div>
 
         <div class="footer-col">
             <h3>Boutique</h3>

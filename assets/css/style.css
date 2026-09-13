@@ -60,11 +60,208 @@ a {
         filter 0.3s ease;
 }
 
-.logo a:hover img {
-    transform: scale(1.03);
-    filter: brightness(1.03);
+/* =========================================================
+   LOGO HEADER — PREMIUM LUXURY ✨
+========================================================= */
+
+.logo {
+    position: relative;
+    isolation: isolate;
 }
 
+.logo a {
+    display: inline-block;
+    position: relative;
+    cursor: pointer;
+    transition:
+        transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+
+/* =========================================================
+   HALO LUMINEUX
+========================================================= */
+
+.logo a::before {
+    content: "";
+
+    position: absolute;
+
+    left: 50%;
+    top: 50%;
+
+    width: 145%;
+    height: 145%;
+
+    transform:
+        translate(-50%, -50%)
+        scale(0.65);
+
+    background: radial-gradient(
+        circle,
+        rgba(220, 78, 118, 0.24) 0%,
+        rgba(220, 78, 118, 0.13) 30%,
+        rgba(220, 78, 118, 0.05) 52%,
+        transparent 72%
+    );
+
+    filter: blur(17px);
+
+    opacity: 0;
+
+    pointer-events: none;
+
+    transition:
+        opacity 0.65s ease,
+        transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+
+    z-index: -2;
+}
+
+
+/* =========================================================
+   REFLET LUMINEUX
+========================================================= */
+
+.logo a::after {
+    content: "";
+
+    position: absolute;
+
+    top: -18%;
+    left: -75%;
+
+    width: 32%;
+    height: 136%;
+
+    background: linear-gradient(
+        90deg,
+        transparent,
+        rgba(255,255,255,0.18),
+        rgba(255,255,255,0.85),
+        rgba(255,255,255,0.18),
+        transparent
+    );
+
+    transform: skewX(-22deg);
+
+    opacity: 0;
+
+    pointer-events: none;
+
+    z-index: 5;
+}
+
+
+/* =========================================================
+   IMAGE
+========================================================= */
+
+.logo img {
+    display: block;
+
+    position: relative;
+    z-index: 2;
+
+    transition:
+        transform 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+        filter 0.65s ease;
+
+    will-change: transform, filter;
+}
+
+
+/* =========================================================
+   SURVOL — WOAAAAAW ✨
+========================================================= */
+
+.logo a:hover {
+    transform: translateY(-4px);
+}
+
+
+/* Halo */
+
+.logo a:hover::before {
+    opacity: 1;
+
+    transform:
+        translate(-50%, -50%)
+        scale(1);
+}
+
+
+/* Reflet */
+
+.logo a:hover::after {
+    animation:
+        headerLogoShine 1.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+
+/* Logo */
+
+.logo a:hover img {
+    transform:
+        scale(1.06);
+
+    filter:
+        brightness(1.06)
+        drop-shadow(
+            0 0 7px
+            rgba(220, 78, 118, 0.25)
+        )
+        drop-shadow(
+            0 10px 22px
+            rgba(220, 78, 118, 0.18)
+        );
+}
+
+
+/* =========================================================
+   REFLET QUI TRAVERSE LE LOGO
+========================================================= */
+
+@keyframes headerLogoShine {
+
+    0% {
+        left: -75%;
+        opacity: 0;
+    }
+
+    12% {
+        opacity: 1;
+    }
+
+    65% {
+        opacity: 1;
+    }
+
+    100% {
+        left: 145%;
+        opacity: 0;
+    }
+}
+
+
+/* =========================================================
+   CLIC — PRESSION ÉLÉGANTE
+========================================================= */
+
+.logo a:active {
+    transform: translateY(1px);
+}
+
+.logo a:active img {
+    transform: scale(0.95);
+
+    filter:
+        brightness(0.98)
+        drop-shadow(
+            0 3px 8px
+            rgba(220, 78, 118, 0.15)
+        );
+}
 
 /* =========================================================
    MENU — ORDINATEUR
@@ -997,15 +1194,188 @@ a {
     padding-right: 25px;
 }
 
+/* =========================================================
+   LOGO FOOTER — LUXURY PREMIUM ANIMATION
+========================================================= */
+
+.footer-col:first-child {
+    position: relative;
+}
+
 .footer-col:first-child img {
     display: block;
+
+    position: relative;
 
     width: 180px;
     max-width: 100%;
 
     margin-bottom: 24px;
 
+    cursor: pointer;
+
     filter: brightness(1.05);
+
+    transition:
+        transform 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+        filter 0.7s ease;
+
+    will-change: transform, filter;
+}
+
+
+/* =========================================================
+   HALO LUMINEUX DERRIÈRE LE LOGO
+========================================================= */
+
+.footer-col:first-child::before {
+    content: "";
+
+    position: absolute;
+
+    top: 58px;
+    left: 90px;
+
+    width: 210px;
+    height: 100px;
+
+    transform:
+        translate(-50%, -50%)
+        scale(0.65);
+
+    background: radial-gradient(
+        ellipse,
+        rgba(255, 105, 155, 0.32) 0%,
+        rgba(220, 78, 118, 0.18) 28%,
+        rgba(220, 78, 118, 0.07) 52%,
+        transparent 75%
+    );
+
+    filter: blur(22px);
+
+    opacity: 0;
+
+    pointer-events: none;
+
+    transition:
+        opacity 0.7s ease,
+        transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+
+/* =========================================================
+   REFLET LUMINEUX
+========================================================= */
+
+.footer-col:first-child::after {
+    content: "";
+
+    position: absolute;
+
+    top: 0;
+    left: -80px;
+
+    width: 45px;
+    height: 125px;
+
+    background: linear-gradient(
+        90deg,
+        transparent,
+        rgba(255, 255, 255, 0.08),
+        rgba(255, 255, 255, 0.75),
+        rgba(255, 255, 255, 0.08),
+        transparent
+    );
+
+    transform: skewX(-20deg);
+
+    opacity: 0;
+
+    pointer-events: none;
+}
+
+
+/* =========================================================
+   SURVOL — EFFET WOAAAAAAW ✨
+========================================================= */
+
+.footer-col:first-child:hover img {
+
+    transform:
+        translateY(-5px)
+        scale(1.065);
+
+    filter:
+        brightness(1.10)
+        drop-shadow(0 0 8px rgba(255, 105, 155, 0.35))
+        drop-shadow(0 12px 28px rgba(220, 78, 118, 0.28));
+}
+
+
+/* Halo */
+
+.footer-col:first-child:hover::before {
+
+    opacity: 1;
+
+    transform:
+        translate(-50%, -50%)
+        scale(1);
+}
+
+
+/* Reflet */
+
+.footer-col:first-child:hover::after {
+
+    animation:
+        footerLuxuryShine 1.25s cubic-bezier(0.4, 0, 0.2, 1);
+
+}
+
+
+/* =========================================================
+   ANIMATION DU REFLET
+========================================================= */
+
+@keyframes footerLuxuryShine {
+
+    0% {
+        left: -80px;
+        opacity: 0;
+    }
+
+    12% {
+        opacity: 1;
+    }
+
+    70% {
+        opacity: 1;
+    }
+
+    100% {
+        left: 205px;
+        opacity: 0;
+    }
+}
+
+
+/* =========================================================
+   CLIC — PRESSION ÉLÉGANTE
+========================================================= */
+
+.footer-col:first-child:active img {
+
+    transform:
+        translateY(1px)
+        scale(0.95);
+
+    filter:
+        brightness(0.98)
+        drop-shadow(
+            0 4px 10px
+            rgba(220, 78, 118, 0.18)
+        );
 }
 
 .footer-col:first-child p {
@@ -9161,11 +9531,57 @@ img {
         box-shadow 0.08s ease;
 }
 
-.modern-search > button:active {
-    transform: translateY(3px) scale(0.97);
+```css
+/* =========================================================
+   BOUTON RECHERCHER
+========================================================= */
+
+.modern-search > button {
+    height: 50px;
+
+    border: none;
+
+    padding: 0 25px;
+
+    background: #dc4e76;
+
+    color: #fff;
+
+    border-radius: 8px;
+
+    font-size: 13px;
+
+    font-weight: 600;
+
+    cursor: pointer;
+
+    white-space: nowrap;
+
+    transition:
+        background 0.3s ease,
+        transform 0.3s ease,
+        box-shadow 0.3s ease;
+}
+
+
+/* SURVOL */
+
+.modern-search > button:hover {
+    background: #f22b63;
+
+    transform: translateY(-2px);
 
     box-shadow:
-        0 2px 4px rgba(0, 0, 0, 0.18);
+        0 8px 20px rgba(220, 78, 118, 0.25);
+}
+
+
+
+.modern-search > button:active {
+    transform: translateY(2px) scale(0.96);
+
+    box-shadow:
+        0 1px 2px rgba(0, 0, 0, 0.20);
 }
 /* =====================================================
    EFFET "VRAI BOUTON" AU CLIC
@@ -9179,8 +9595,38 @@ img {
 }
 
 .modern-product-button:active,
-.modern-add-cart-button:active,
-.category-pill:active {
+.modern-add-cart-button:active {
     transform: translateY(4px) scale(0.96);
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.20);
+}
+```css
+/* =========================================================
+   BOUTONS CATÉGORIES
+========================================================= */
+
+.category-pill {
+    transition:
+        background 0.3s ease,
+        transform 0.3s ease,
+        box-shadow 0.3s ease;
+}
+
+
+/* SURVOL */
+
+.category-pill:hover {
+    transform: translateY(-2px);
+
+    box-shadow:
+        0 8px 20px rgba(220, 78, 118, 0.25);
+}
+
+
+
+
+.category-pill:active {
+    transform: translateY(2px) scale(0.96);
+
+    box-shadow:
+        0 1px 2px rgba(0, 0, 0, 0.20);
 }
