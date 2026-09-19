@@ -67,7 +67,7 @@ CREATE TABLE paiements (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     transaction_id VARCHAR(255) NULL,
     reference VARCHAR(255) NULL,
-    date_paiement DATETIME NULL;
+    date_paiement DATETIME NULL,
 
     FOREIGN KEY (commande_id)
     REFERENCES commandes(id)

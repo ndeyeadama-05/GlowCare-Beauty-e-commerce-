@@ -1,6 +1,21 @@
 ﻿
 /* =========================================================
-   RESET
+   GLOWCARE BEAUTY — FEUILLE DE STYLES
+
+   Organisation
+   1. Reset / global
+   2. Header : logo, navigation, recherche et panier
+   3. Footer
+   4. Boutique, produits, panier et checkout
+   5. Contact
+   6. Correctifs responsive et améliorations de composants
+
+   Les blocs explicitement marqués « cascade conservée » restent
+   dans leur ordre de source : cet ordre participe au rendu actuel.
+========================================================= */
+
+/* =========================================================
+   RESET / GLOBAL
 ========================================================= */
 
 * {
@@ -55,9 +70,14 @@ a {
     width: 132px;
     display: block;
 
+    position: relative;
+    z-index: 2;
+
     transition:
-        transform 0.3s ease,
-        filter 0.3s ease;
+        transform 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+        filter 0.65s ease;
+
+    will-change: transform, filter;
 }
 
 /* =========================================================
@@ -150,24 +170,6 @@ a {
     pointer-events: none;
 
     z-index: 5;
-}
-
-
-/* =========================================================
-   IMAGE
-========================================================= */
-
-.logo img {
-    display: block;
-
-    position: relative;
-    z-index: 2;
-
-    transition:
-        transform 0.65s cubic-bezier(0.22, 1, 0.36, 1),
-        filter 0.65s ease;
-
-    will-change: transform, filter;
 }
 
 
@@ -351,6 +353,16 @@ a {
     flex: 0 0 auto;
 }
 
+.header-right {
+    position: relative;
+}
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+}
+
 
 /* =========================================================
    RECHERCHE — ORDINATEUR
@@ -494,6 +506,43 @@ a {
 
 .cart-icon:active {
     transform: scale(0.90);
+}
+
+/* Compteur partagé par le panier du header. */
+.cart-icon {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.cart-count {
+    position: absolute;
+
+    top: -10px;
+    right: -12px;
+
+    min-width: 20px;
+    height: 20px;
+
+    padding: 0 5px;
+
+    box-sizing: border-box;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 50%;
+
+    background: #b87884;
+
+    color: white;
+
+    font-size: 11px;
+    font-weight: 700;
+
+    line-height: 1;
 }
 
 
@@ -2178,10 +2227,7 @@ a {
     }
 }
 /* =========================================================
-   =========================================================
-   BOUTIQUE GLOWCARE BEAUTY
-   NOUVEAU DESIGN
-   =========================================================
+   BOUTIQUE
 ========================================================= */
 
 
@@ -2422,23 +2468,6 @@ a {
 
 .clear-search:hover{
     color:#f22b63;
-}
-
-.modern-search > button{
-    height:50px;
-    border:none;
-    padding:0 25px;
-    background:#dc4e76;
-    color:#fff;
-    border-radius:5px;
-    font-size:13px;
-    font-weight:600;
-    cursor:pointer;
-    transition:0.3s;
-}
-
-.modern-search > button:hover{
-    background:#f22b63;
 }
 
 .modern-sort{
@@ -2886,6 +2915,52 @@ a {
     transform:translateX(5px);
 }
 
+/* =========================================================
+   ACTIONS PRODUIT
+========================================================= */
+
+.modern-product-actions {
+    display: flex;
+    gap: 10px;
+    width: 100%;
+}
+
+.modern-product-actions .modern-product-button,
+.modern-product-actions .modern-add-cart-form {
+    flex: 1;
+}
+
+.modern-add-cart-form {
+    margin: 0;
+    padding: 0;
+    display: flex;
+}
+
+.modern-add-cart-button {
+    width: 100%;
+    min-height: 45px;
+    border: 1px solid #dedede;
+    background: #fff;
+    color: #393334;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.modern-add-cart-button:hover {
+    background: #f22b63;
+    border-color: #f22b63;
+    color: #fff;
+}
+
+.modern-add-cart-button.disabled,
+.modern-add-cart-button:disabled {
+    background: #eee;
+    color: #999;
+    cursor: not-allowed;
+}
+
 
 
 /* =========================================================
@@ -3008,7 +3083,7 @@ a {
 
 
 /* =========================================================
-   FICHE PRODUIT
+   PRODUITS — FICHE PRODUIT
 ========================================================= */
 
 .product-page{
@@ -3153,7 +3228,7 @@ a {
 
 
 /* =========================================================
-   PANIER — GLOWCARE
+   PANIER
 ========================================================= */
 
 .cart-page{
@@ -3169,20 +3244,6 @@ a {
     font-size:34px;
     font-weight:600;
 }
-/* ==============================
-   ZONE RECHERCHE + PANIER
-============================== */
-
-.header-right {
-    position: relative;
-}
-
-.header-actions {
-    display: flex;
-    align-items: center;
-    gap: 20px;
-}
-
 /* ==============================
    MESSAGE PRODUIT AJOUTÉ
 ============================== */
@@ -3599,12 +3660,7 @@ a {
         margin:0;
     }
 
-    .checkout-btn{
-        width:100%;
-        box-sizing:border-box;
-        text-align:center;
-        padding:14px 20px;
-    }
+   
 
 
     /* =====================================================
@@ -3631,359 +3687,298 @@ a {
 
 }
 
+
+/* =========================================================
+   CONCTACT 
+========================================================= */
 /* =========================================================
    CHECKOUT
 ========================================================= */
 
+
+/* =========================================================
+   PAGE CHECKOUT
+========================================================= */
+
 .checkout-page{
-    background:#f7f7f7;
-    padding:70px 50px 90px;
-    min-height:600px;
+    width:100%;
+    min-height:700px;
+    padding:75px 50px 100px;
+    background:
+        linear-gradient(
+            180deg,
+            #fffafa 0%,
+            #fdf8fa 45%,
+            #f8f7f7 100%
+        );
 }
 
-.checkout-page > h1{
+
+/* =========================================================
+   HERO CHECKOUT
+========================================================= */
+
+.checkout-hero{
+    max-width:850px;
+    margin:0 auto 55px;
     text-align:center;
-    font-size:34px;
-    font-weight:600;
-    color:#2b2b2b;
-    margin-bottom:45px;
 }
 
-.checkout-container{
-    max-width:1150px;
+.checkout-eyebrow{
+    display:inline-block;
+    margin-bottom:15px;
+    color:#c4476b;
+    font-size:11px;
+    font-weight:700;
+    letter-spacing:3px;
+    text-transform:uppercase;
+}
+
+.checkout-hero h1{
+    margin:0 0 15px;
+    color:#292326;
+    font-size:38px;
+    line-height:1.15;
+    font-weight:600;
+    letter-spacing:-1px;
+}
+
+.checkout-hero p{
+    max-width:620px;
     margin:0 auto;
-    display:grid;
-    grid-template-columns:1.4fr 0.9fr;
-    gap:35px;
-    align-items:start;
+    color:#7b7074;
+    font-size:15px;
+    line-height:1.7;
 }
 
-.checkout-form{
-    background:#fff;
-    padding:35px;
-    border-radius:15px;
-    box-shadow:0 5px 25px rgba(0,0,0,0.06);
-}
 
-.checkout-form h2,
-.checkout-summary h2{
-    color:#2b2b2b;
-    font-size:22px;
-    font-weight:600;
-    margin-bottom:28px;
-}
+/* =========================================================
+   MESSAGE D'ERREUR
+========================================================= */
 
-.form-group{
-    margin-bottom:20px;
-}
+.checkout-error-message{
+    display:flex;
+    align-items:center;
+    gap:12px;
 
-.form-group label{
-    display:block;
-    margin-bottom:8px;
-    color:#333;
+    max-width:1100px;
+    margin:0 auto 25px;
+    padding:15px 18px;
+
+    color:#9d304f;
+    background:#fff2f5;
+    border:1px solid #f1c8d3;
+    border-radius:12px;
+
     font-size:14px;
-    font-weight:500;
+    line-height:1.5;
 }
 
-.form-group input,
-.form-group textarea{
-    width:100%;
-    padding:13px 14px;
-    border:1px solid #ddd;
-    border-radius:6px;
-    outline:none;
-    font-family:Arial,sans-serif;
-    font-size:14px;
-    transition:0.2s;
-}
+.checkout-error-message > span{
+    display:flex;
+    align-items:center;
+    justify-content:center;
 
-.form-group textarea{
-    resize:vertical;
-    min-height:100px;
-}
+    width:26px;
+    height:26px;
 
-.form-group input:focus,
-.form-group textarea:focus{
-    border-color:#dc4e76;
-    box-shadow:0 0 0 2px rgba(220,78,118,0.08);
-}
+    flex-shrink:0;
 
-.checkout-submit{
-    width:100%;
-    border:none;
+    border-radius:50%;
     background:#dc4e76;
     color:#fff;
-    padding:14px 20px;
-    border-radius:6px;
-    font-size:15px;
-    font-weight:600;
-    cursor:pointer;
-    transition:0.3s;
-    margin-top:5px;
-}
 
-.checkout-submit:hover{
-    background:#f22b63;
-}
-
-.checkout-success-page {
-    min-height: calc(100vh - 90px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 70px 24px;
-    background:
-        radial-gradient(circle at 18% 20%, rgba(220, 78, 118, 0.08), transparent 30%),
-        linear-gradient(135deg, #fffafa, #f8e8ed);
-}
-
-.checkout-success-page .checkout-container {
-    width: min(100%, 620px);
-    display: block;
-}
-
-.checkout-success-card {
-    position: relative;
-    overflow: hidden;
-    padding: 52px 48px;
-    text-align: center;
-    background: rgba(255, 255, 255, 0.94);
-    border: 1px solid rgba(220, 78, 118, 0.14);
-    border-radius: 26px;
-    box-shadow: 0 22px 60px rgba(82, 39, 53, 0.13);
-}
-
-.checkout-success-card::before {
-    content: "";
-    position: absolute;
-    top: -80px;
-    right: -60px;
-    width: 190px;
-    height: 190px;
-    border-radius: 50%;
-    background: rgba(220, 78, 118, 0.08);
-}
-
-.checkout-success-card h2,
-.checkout-success-card p,
-.checkout-success-card strong,
-.checkout-success-button {
-    position: relative;
-    z-index: 1;
-}
-
-.checkout-success-card h2 {
-    margin-bottom: 20px;
-    color: #2d2527;
-    font-size: clamp(24px, 3vw, 32px);
-}
-
-.checkout-success-card p {
-    margin: 10px 0;
-    color: #75686b;
-    font-size: 15px;
-    line-height: 1.7;
-}
-
-.checkout-success-card p strong {
-    color: #dc4e76;
-}
-
-.checkout-success-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: auto;
-    min-width: 220px;
-    margin-top: 24px;
-    padding: 14px 24px;
-    border-radius: 999px;
-    background: linear-gradient(135deg, #dc4e76, #b7385d);
-    color: #fff;
-    text-decoration: none;
-    box-shadow: 0 10px 22px rgba(220, 78, 118, 0.22);
-    transition: transform 0.3s ease, box-shadow 0.3s ease,
-        filter 0.3s ease;
-}
-
-.checkout-success-button:hover {
-    background: linear-gradient(135deg, #dc4e76, #b7385d);
-    color: #fff;
-    transform: translateY(-3px);
-    filter: brightness(1.05);
-    box-shadow: 0 15px 28px rgba(220, 78, 118, 0.3);
-}
-
-.empty-cart {
-    position: relative;
-    overflow: hidden;
-    max-width: 620px;
-    margin: 20px auto 0;
-    padding: 58px 42px;
-    text-align: center;
-    background: rgba(255, 255, 255, 0.94);
-    border: 1px solid rgba(220, 78, 118, 0.14);
-    border-radius: 26px;
-    box-shadow: 0 22px 60px rgba(82, 39, 53, 0.12);
-}
-
-.empty-cart::before {
-    content: "🛍";
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 68px;
-    height: 68px;
-    margin: 0 auto 22px;
-    border-radius: 50%;
-    background: linear-gradient(145deg, #f8e8ed, #dc4e76);
-    color: #fff;
-    font-size: 27px;
-    box-shadow: 0 10px 22px rgba(220, 78, 118, 0.2);
-}
-
-.empty-cart h2 {
-    margin-bottom: 12px;
-    color: #2d2527;
-    font-size: clamp(24px, 3vw, 31px);
-}
-
-.empty-cart p {
-    margin-bottom: 26px;
-    color: #75686b;
-    font-size: 15px;
-    line-height: 1.7;
-}
-
-.empty-cart .product-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 220px;
-    padding: 14px 24px;
-    border-radius: 999px;
-    background: linear-gradient(135deg, #dc4e76, #b7385d);
-    color: #fff;
-    box-shadow: 0 10px 22px rgba(220, 78, 118, 0.22);
-    transition: transform 0.3s ease, box-shadow 0.3s ease,
-        filter 0.3s ease;
-}
-
-.empty-cart .product-btn:hover {
-    background: linear-gradient(135deg, #dc4e76, #b7385d);
-    color: #fff;
-    transform: translateY(-3px);
-    filter: brightness(1.05);
-    box-shadow: 0 15px 28px rgba(220, 78, 118, 0.3);
-}
-
-@media (max-width: 600px) {
-    .checkout-success-page {
-        min-height: calc(100vh - 90px);
-        padding: 45px 15px;
-    }
-
-    .checkout-success-card {
-        padding: 38px 22px;
-        border-radius: 22px;
-    }
-
-    .checkout-success-button {
-        width: 100%;
-        min-width: 0;
-    }
-
-    .empty-cart {
-        margin-top: 15px;
-        padding: 42px 22px;
-        border-radius: 22px;
-    }
-
-    .empty-cart .product-btn {
-        width: 100%;
-        min-width: 0;
-        box-sizing: border-box;
-    }
-}
-
-.checkout-submit:active{
-    transform:scale(0.98);
-}
-
-.checkout-summary{
-    background:#fff;
-    padding:30px;
-    border-radius:12px;
-    box-shadow:0 3px 15px rgba(0,0,0,0.06);
-}
-
-.checkout-summary h2{
-    margin-bottom:22px;
-}
-
-.checkout-product{
-    display:flex;
-    align-items:center;
-    gap:15px;
-    padding:15px 0;
-    border-bottom:1px solid #eee;
-}
-
-.checkout-product img{
-    width:75px;
-    height:75px;
-    object-fit:contain;
-    border:1px solid #eee;
-    border-radius:8px;
-    background:#fff;
-    flex-shrink:0;
-}
-
-.checkout-product-info{
-    flex:1;
-    min-width:0;
-}
-
-.checkout-product-info h3{
-    margin:0 0 7px;
-    color:#2b2b2b;
-    font-size:15px;
-    font-weight:600;
-}
-
-.checkout-product-info p{
-    margin:0 0 6px;
-    color:#888;
     font-size:13px;
-}
-
-.checkout-product-info strong{
-    color:#2b2b2b;
-    font-size:14px;
-    font-weight:600;
-}
-
-.checkout-total{
-    display:flex;
-    justify-content:space-between;
-    align-items:center;
-    margin-top:22px;
-    padding-top:20px;
-    border-top:2px solid #eee;
-}
-
-.checkout-total span{
-    color:#2b2b2b;
-    font-size:16px;
-    font-weight:600;
-}
-
-.checkout-total strong{
-    color:#2b2b2b;
-    font-size:21px;
     font-weight:700;
 }
 
+
+/* =========================================================
+   FORMULAIRE PRINCIPAL
+========================================================= */
+
+.checkout-form{
+    width:100%;
+}
+
+.checkout-layout{
+    width:100%;
+    max-width:1150px;
+    margin:0 auto;
+
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 390px;
+
+    gap:32px;
+    align-items:start;
+}
+
+
+/* =========================================================
+   COLONNE GAUCHE
+========================================================= */
+
+.checkout-main{
+    display:flex;
+    flex-direction:column;
+    gap:25px;
+}
+
+
+/* =========================================================
+   SECTIONS
+========================================================= */
+
+.checkout-section{
+    background:#fff;
+
+    padding:32px;
+
+    border:1px solid #eee5e8;
+    border-radius:18px;
+
+    box-shadow:
+        0 8px 30px rgba(56,30,39,0.045);
+}
+
+
+/* =========================================================
+   TITRE SECTION
+========================================================= */
+
+.section-heading{
+    display:flex;
+    align-items:center;
+    gap:16px;
+
+    margin-bottom:30px;
+}
+
+.section-number{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+
+    width:43px;
+    height:43px;
+
+    flex-shrink:0;
+
+    border-radius:50%;
+
+    background:#fcecf1;
+    color:#c4476b;
+
+    font-size:12px;
+    font-weight:700;
+    letter-spacing:.5px;
+}
+
+.section-heading > div:last-child{
+    min-width:0;
+}
+
+.section-heading > div:last-child > span{
+    display:block;
+    margin-bottom:5px;
+
+    color:#c4476b;
+
+    font-size:10px;
+    font-weight:700;
+    letter-spacing:2px;
+}
+
+.section-heading h2{
+    margin:0;
+
+    color:#2d2729;
+
+    font-size:21px;
+    font-weight:600;
+    line-height:1.3;
+}
+
+
+/* =========================================================
+   CHAMPS
+========================================================= */
+
+.checkout-fields{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:22px 20px;
+}
+
+.checkout-field{
+    min-width:0;
+}
+
+.checkout-field.full{
+    grid-column:1 / -1;
+}
+
+.checkout-field label{
+    display:block;
+
+    margin-bottom:8px;
+
+    color:#40383b;
+
+    font-size:13px;
+    font-weight:600;
+}
+
+.checkout-field input,
+.checkout-field textarea{
+    width:100%;
+    box-sizing:border-box;
+
+    border:1px solid #e1dce0;
+    border-radius:10px;
+
+    background:#fff;
+
+    color:#302b2d;
+
+    font-family:Arial,sans-serif;
+    font-size:14px;
+
+    outline:none;
+
+    transition:
+        border-color .25s ease,
+        box-shadow .25s ease,
+        background .25s ease;
+}
+
+.checkout-field input{
+    height:50px;
+    padding:0 15px;
+}
+
+.checkout-field textarea{
+    min-height:115px;
+    padding:14px 15px;
+
+    resize:vertical;
+    line-height:1.5;
+}
+
+.checkout-field input::placeholder,
+.checkout-field textarea::placeholder{
+    color:#aaa2a5;
+}
+
+.checkout-field input:focus,
+.checkout-field textarea:focus{
+    border-color:#dc4e76;
+
+    background:#fff;
+
+    box-shadow:
+        0 0 0 4px rgba(220,78,118,.08);
+}
 
 
 /* =========================================================
@@ -3993,63 +3988,737 @@ a {
 .payment-options{
     display:flex;
     flex-direction:column;
-    gap:15px;
-    margin-top:25px;
+    gap:13px;
+
+    margin-top:0;
 }
 
-.payment-option{
+.payment-card{
     position:relative;
+
     display:flex;
     align-items:center;
     gap:15px;
-    padding:20px 22px;
-    background:#fff;
-    border:1px solid #e5e5e5;
-    border-radius:12px;
-    cursor:pointer;
-    transition:all 0.25s ease;
-    box-shadow:0 3px 10px rgba(0,0,0,0.04);
-}
 
-.payment-option input[type="radio"]{
-    width:18px;
-    height:18px;
-    accent-color:#dc4e76;
-    cursor:pointer;
-    flex-shrink:0;
-}
-
-.payment-option span{
-    font-size:16px;
-    font-weight:600;
-    color:#333;
-}
-
-.payment-option:hover{
-    border-color:#dc4e76;
-    transform:translateY(-2px);
-    box-shadow:0 6px 18px rgba(220,78,118,0.12);
-}
-
-.payment-option:has(input:checked){
-    border-color:#dc4e76;
-    background:#fff7f9;
-    box-shadow:0 6px 20px rgba(220,78,118,0.12);
-}
-
-.payment-option:has(input:checked) span{
-    color:#dc4e76;
-}
-
-.payment-options + .checkout-submit{
-    margin-top:25px;
     width:100%;
+    min-height:76px;
+
+    box-sizing:border-box;
+
+    padding:15px 17px;
+
+    border:1px solid #e5e0e2;
+    border-radius:13px;
+
+    background:#fff;
+
+    cursor:pointer;
+
+    transition:
+        border-color .25s ease,
+        background .25s ease,
+        box-shadow .25s ease,
+        transform .25s ease;
 }
+
+.payment-card:hover{
+    border-color:#e0a1b3;
+
+    box-shadow:
+        0 8px 22px rgba(220,78,118,.07);
+
+    transform:translateY(-1px);
+}
+
+
+/* RADIO CACHÉ */
+
+.payment-card input[type="radio"]{
+    position:absolute;
+
+    width:1px;
+    height:1px;
+
+    opacity:0;
+    pointer-events:none;
+}
+
 
 /* =========================================================
-   CONCTACT 
+   LOGOS PAIEMENT
 ========================================================= */
 
+.payment-logo{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+
+    width:46px;
+    height:46px;
+
+    flex-shrink:0;
+
+    border-radius:12px;
+
+    font-size:20px;
+    font-weight:800;
+}
+
+.payment-logo.wave{
+    background:#e8f9f8;
+    color:#20a7a0;
+}
+
+.payment-logo.orange{
+    background:#fff0df;
+    color:#f28b00;
+}
+
+.payment-logo.card{
+    background:#f1eefc;
+    color:#6455a5;
+}
+
+.payment-logo.card span{
+    font-size:21px;
+}
+
+
+/* =========================================================
+   TEXTE PAIEMENT
+========================================================= */
+
+.payment-text{
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+
+    flex:1;
+    min-width:0;
+}
+
+.payment-text strong{
+    color:#302b2d;
+
+    font-size:15px;
+    font-weight:600;
+}
+
+.payment-text span{
+    color:#8c8387;
+
+    font-size:12px;
+}
+
+
+/* =========================================================
+   CHECK PAIEMENT
+========================================================= */
+
+.payment-check{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+
+    width:24px;
+    height:24px;
+
+    flex-shrink:0;
+
+    border:1px solid #ddd6d9;
+    border-radius:50%;
+
+    color:transparent;
+
+    font-size:12px;
+    font-weight:700;
+
+    transition:
+        background .25s ease,
+        border-color .25s ease,
+        color .25s ease;
+}
+
+
+/* =========================================================
+   PAIEMENT SÉLECTIONNÉ
+========================================================= */
+
+.payment-card:has(input:checked){
+    border-color:#dc4e76;
+
+    background:#fff7f9;
+
+    box-shadow:
+        0 8px 24px rgba(220,78,118,.10);
+}
+
+.payment-card:has(input:checked) .payment-text strong{
+    color:#c4476b;
+}
+
+.payment-card:has(input:checked) .payment-check{
+    border-color:#dc4e76;
+    background:#dc4e76;
+    color:#fff;
+}
+
+
+/* =========================================================
+   COLONNE DROITE
+========================================================= */
+
+.checkout-sidebar{
+    min-width:0;
+}
+
+
+/* =========================================================
+   RÉCAPITULATIF
+========================================================= */
+
+.order-summary{
+    position:sticky;
+    top:25px;
+
+    padding:28px;
+
+    background:#fff;
+
+    border:1px solid #eee5e8;
+    border-radius:18px;
+
+    box-shadow:
+        0 10px 35px rgba(56,30,39,.07);
+}
+
+
+/* =========================================================
+   HEADER RÉCAPITULATIF
+========================================================= */
+
+.summary-header{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+
+    gap:15px;
+
+    padding-bottom:22px;
+
+    border-bottom:1px solid #eee8ea;
+}
+
+.summary-header > div:first-child > span{
+    display:block;
+
+    margin-bottom:5px;
+
+    color:#c4476b;
+
+    font-size:10px;
+    font-weight:700;
+    letter-spacing:2px;
+}
+
+.summary-header h2{
+    margin:0;
+
+    color:#2d2729;
+
+    font-size:21px;
+    font-weight:600;
+}
+
+.summary-count{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+
+    min-width:31px;
+    height:31px;
+
+    padding:0 8px;
+
+    border-radius:50%;
+
+    background:#fcecf1;
+    color:#c4476b;
+
+    font-size:12px;
+    font-weight:700;
+}
+
+
+/* =========================================================
+   PRODUITS
+========================================================= */
+
+.summary-products{
+    display:flex;
+    flex-direction:column;
+}
+
+.summary-product{
+    display:grid;
+    grid-template-columns:62px minmax(0,1fr) auto;
+
+    align-items:center;
+
+    gap:12px;
+
+    padding:17px 0;
+
+    border-bottom:1px solid #f0ecee;
+}
+
+
+/* =========================================================
+   IMAGE PRODUIT
+========================================================= */
+
+.summary-image{
+    position:relative;
+
+    width:62px;
+    height:62px;
+
+    flex-shrink:0;
+
+    border-radius:12px;
+
+    background:#faf8f9;
+
+    border:1px solid #eee8ea;
+
+    overflow:visible;
+}
+
+.summary-image img{
+    width:100%;
+    height:100%;
+
+    display:block;
+
+    object-fit:contain;
+
+    border-radius:12px;
+}
+
+.summary-image > span{
+    position:absolute;
+
+    top:-7px;
+    right:-7px;
+
+    display:flex;
+    align-items:center;
+    justify-content:center;
+
+    width:22px;
+    height:22px;
+
+    border-radius:50%;
+
+    background:#dc4e76;
+    color:#fff;
+
+    font-size:10px;
+    font-weight:700;
+
+    border:2px solid #fff;
+}
+
+
+/* =========================================================
+   INFOS PRODUIT
+========================================================= */
+
+.summary-product-info{
+    min-width:0;
+}
+
+.summary-product-info h3{
+    margin:0 0 6px;
+
+    color:#373033;
+
+    font-size:13px;
+    font-weight:600;
+    line-height:1.35;
+
+    white-space:normal;
+}
+
+.summary-product-info p{
+    margin:0;
+
+    color:#958c90;
+
+    font-size:11px;
+    line-height:1.4;
+}
+
+
+/* =========================================================
+   PRIX PRODUIT
+========================================================= */
+
+.summary-price{
+    color:#302b2d;
+
+    font-size:13px;
+    font-weight:700;
+
+    white-space:nowrap;
+
+    text-align:right;
+}
+
+.summary-price small{
+    font-size:9px;
+    font-weight:500;
+}
+
+
+/* =========================================================
+   TOTAL
+========================================================= */
+
+.summary-total{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+
+    gap:15px;
+
+    padding:22px 0 20px;
+}
+
+.summary-total span{
+    color:#5d5558;
+
+    font-size:14px;
+    font-weight:500;
+}
+
+.summary-total strong{
+    color:#2d2729;
+
+    font-size:22px;
+    font-weight:700;
+
+    white-space:nowrap;
+}
+
+.summary-total strong small{
+    font-size:10px;
+    font-weight:500;
+}
+
+
+/* =========================================================
+   BOUTON PAYER
+========================================================= */
+
+.checkout-pay-button{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+
+    width:100%;
+    min-height:55px;
+
+    padding:0 18px;
+
+    border:none;
+    border-radius:12px;
+
+    background:linear-gradient(
+        135deg,
+        #dc4e76,
+        #c33e64
+    );
+
+    color:#fff;
+
+    cursor:pointer;
+
+    box-shadow:
+        0 10px 24px rgba(220,78,118,.20);
+
+    transition:
+        transform .25s ease,
+        box-shadow .25s ease,
+        filter .25s ease;
+}
+
+.checkout-pay-button span{
+    font-size:14px;
+    font-weight:600;
+}
+
+.checkout-pay-button strong{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+
+    width:30px;
+    height:30px;
+
+    border-radius:50%;
+
+    background:rgba(255,255,255,.15);
+
+    font-size:18px;
+}
+
+.checkout-pay-button:hover{
+    transform:translateY(-2px);
+
+    filter:brightness(1.04);
+
+    box-shadow:
+        0 14px 30px rgba(220,78,118,.28);
+}
+
+.checkout-pay-button:active{
+    transform:scale(.98);
+}
+
+
+/* =========================================================
+   PAIEMENT SÉCURISÉ
+========================================================= */
+
+.secure-payment{
+    display:flex;
+    align-items:center;
+    gap:11px;
+
+    margin-top:18px;
+    padding-top:17px;
+
+    border-top:1px solid #eee8ea;
+}
+
+.secure-payment > span{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+
+    width:34px;
+    height:34px;
+
+    flex-shrink:0;
+
+    border-radius:50%;
+
+    background:#f8f2f4;
+
+    font-size:14px;
+}
+
+.secure-payment > div{
+    display:flex;
+    flex-direction:column;
+    gap:3px;
+}
+
+.secure-payment strong{
+    color:#5b5155;
+
+    font-size:11px;
+    font-weight:600;
+}
+
+.secure-payment small{
+    color:#999094;
+
+    font-size:10px;
+}
+
+
+/* =========================================================
+   PAGES STATUT PAIEMENT
+========================================================= */
+
+.checkout-status-page{
+    min-height:650px;
+
+    display:flex;
+    align-items:center;
+    justify-content:center;
+
+    padding:80px 30px;
+
+    background:
+        radial-gradient(
+            circle at 20% 20%,
+            rgba(220,78,118,.08),
+            transparent 30%
+        ),
+        linear-gradient(
+            135deg,
+            #fffafa,
+            #f9eef1
+        );
+}
+
+.checkout-status-card{
+    width:100%;
+    max-width:590px;
+
+    box-sizing:border-box;
+
+    padding:55px 48px;
+
+    text-align:center;
+
+    background:rgba(255,255,255,.96);
+
+    border:1px solid rgba(220,78,118,.13);
+
+    border-radius:24px;
+
+    box-shadow:
+        0 25px 65px rgba(82,39,53,.12);
+}
+
+.status-icon{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+
+    width:70px;
+    height:70px;
+
+    margin:0 auto 23px;
+
+    border-radius:50%;
+
+    font-size:27px;
+    font-weight:700;
+}
+
+.status-success{
+    background:#edf9f2;
+    color:#36a66b;
+}
+
+.status-pending{
+    background:#fff7e8;
+    color:#d99124;
+}
+
+.status-error{
+    background:#fff0f3;
+    color:#d04c6b;
+}
+
+.status-label{
+    display:block;
+
+    margin-bottom:12px;
+
+    color:#c4476b;
+
+    font-size:10px;
+    font-weight:700;
+    letter-spacing:3px;
+}
+
+.checkout-status-card h1{
+    margin:0 0 17px;
+
+    color:#2d2528;
+
+    font-size:30px;
+    font-weight:600;
+}
+
+.checkout-status-card p{
+    margin:9px 0;
+
+    color:#75686c;
+
+    font-size:14px;
+    line-height:1.7;
+}
+
+.checkout-status-card p strong{
+    color:#c4476b;
+}
+
+.status-payment{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+
+    max-width:360px;
+
+    margin:25px auto 0;
+    padding:15px 18px;
+
+    background:#faf7f8;
+
+    border:1px solid #eee5e8;
+    border-radius:12px;
+
+    text-align:left;
+}
+
+.status-payment span{
+    color:#8b8084;
+    font-size:12px;
+}
+
+.status-payment strong{
+    color:#373033;
+    font-size:13px;
+}
+
+.status-button{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:12px;
+
+    min-width:220px;
+
+    margin-top:27px;
+    padding:14px 22px;
+
+    border-radius:999px;
+
+    background:linear-gradient(
+        135deg,
+        #dc4e76,
+        #b7385d
+    );
+
+    color:#fff;
+    text-decoration:none;
+
+    font-size:13px;
+    font-weight:600;
+
+    box-shadow:
+        0 10px 22px rgba(220,78,118,.20);
+
+    transition:
+        transform .25s ease,
+        box-shadow .25s ease;
+}
+
+.status-button:hover{
+    color:#fff;
+
+    transform:translateY(-2px);
+
+    box-shadow:
+        0 14px 28px rgba(220,78,118,.28);
+}
 /* =========================================================
    CONTACT PAGE - GLOWCARE BEAUTY
    ========================================================= */
@@ -4455,93 +5124,6 @@ a {
 }
 
 
-/* ==============================
-   COMPTEUR PANIER
-============================== */
-
-.cart-icon {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-}
-
-
-.cart-count {
-    position: absolute;
-
-    top: -10px;
-    right: -12px;
-
-    min-width: 20px;
-    height: 20px;
-
-    padding: 0 5px;
-
-    box-sizing: border-box;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    border-radius: 50%;
-
-    background: #b87884;
-
-    color: white;
-
-    font-size: 11px;
-    font-weight: 700;
-
-    line-height: 1;
-}
-
-
-/* =========================================================
-       AJOUTER PANIER DANS INDEXE
-   ========================= */
-.modern-product-actions {
-    display: flex;
-    gap: 10px;
-    width: 100%;
-}
-
-.modern-product-actions .modern-product-button,
-.modern-product-actions .modern-add-cart-form {
-    flex: 1;
-}
-
-.modern-add-cart-form {
-    margin: 0;
-    padding: 0;
-    display: flex;
-}
-
-.modern-add-cart-button {
-    width: 100%;
-    min-height: 45px;
-    border: 1px solid #dedede;
-    background: #fff;
-    color: #393334;
-    font-size: 11px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.3s ease;
-}
-
-.modern-add-cart-button:hover {
-    background: #f22b63;
-    border-color: #f22b63;
-    color: #fff;
-}
-
-.modern-add-cart-button.disabled,
-.modern-add-cart-button:disabled {
-    background: #eee;
-    color: #999;
-    cursor: not-allowed;
-}
-
 @media (max-width: 900px) {
 
     .contact-hero h1 {
@@ -4618,7 +5200,11 @@ a {
 }
 
 /* =========================================================
-   RESPONSIVE - TABLETTE
+   RESPONSIVE — TABLETTE
+
+   Les déclarations Header et Boutique de cette zone précèdent leurs
+   correctifs dédiés plus bas. Elles restent ici pour préserver cet
+   ordre de cascade avec les règles responsive des autres composants.
 ========================================================= */
 
 @media(max-width:1100px){
@@ -4701,13 +5287,7 @@ a {
         flex:1;
     }
 
-    .checkout-container{
-        grid-template-columns:1fr;
-    }
-
-    .checkout-summary{
-        order:-1;
-    }
+   
 
 }
 
@@ -4792,9 +5372,7 @@ a {
         grid-template-columns:repeat(2,1fr);
     }
 
-    .checkout-page{
-        padding:45px 20px 60px;
-    }
+   
 
 }
 
@@ -5011,37 +5589,13 @@ a {
         flex-direction:column;
     }
 
-    .checkout-form,
-    .checkout-summary{
-        padding:22px;
-    }
-
-    .payment-option{
-        padding:17px;
-    }
-
-    .payment-option span{
-        font-size:15px;
-    }
+    
 
 }
 /* =========================================================
    GLOWCARE BEAUTY
    CORRECTION HEADER RESPONSIVE
    ========================================================= */
-
-
-/* =========================================================
-   CHECKBOX DU MENU
-   ========================================================= */
-
-.mobile-menu-toggle {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    opacity: 0;
-    pointer-events: none;
-}
 
 
 /* =========================================================
@@ -5226,10 +5780,11 @@ a {
 
 
     /* =====================================================
-       HEADER
-       ===================================================== */
+       HEADER — CASCADE CONSERVÉE
 
-   @media (max-width: 1100px) {
+       Cette version reste après les premiers styles mobiles :
+       elle fournit les valeurs finales du header à ce breakpoint.
+       ===================================================== */
 
     .header {
         position: fixed;
@@ -5258,9 +5813,6 @@ a {
     body {
         padding-top: 120px;
     }
-}
-
-
     .header .menu {
         flex: none;
     }
@@ -6047,7 +6599,9 @@ img {
 }
 
 
-/* PANIER ACTIF MOBILE */
+/* HEADER — PANIER ACTIF MOBILE
+   Conservé ici : cette règle doit rester après les correctifs Header
+   précédents pour fournir son état actif final. */
 
 @media (max-width: 1000px) {
     .header .cart-icon.active {
@@ -6331,23 +6885,7 @@ img {
     }
 
 
-    /* -------------------------
-       CHECKOUT
-    ------------------------- */
-
-    .checkout-page {
-        padding: 45px 20px 60px;
-    }
-
-    .checkout-container {
-        grid-template-columns: 1fr;
-    }
-
-    .checkout-summary {
-        order: -1;
-    }
-
-
+   
     /* -------------------------
        CONTACT
     ------------------------- */
@@ -6943,85 +7481,9 @@ img {
     }
 
 
-    .checkout-btn {
-        width: 100%;
-
-        box-sizing: border-box;
-
-        text-align: center;
-    }
 
 
-    /* =====================================================
-       CHECKOUT
-    ===================================================== */
-
-    .checkout-page {
-        padding: 45px 15px 60px;
-    }
-
-
-    .checkout-page > h1 {
-        font-size: 29px;
-    }
-
-
-    .checkout-container {
-        width: 100%;
-
-        display: grid;
-
-        grid-template-columns: 1fr;
-
-        gap: 20px;
-    }
-
-
-    .checkout-form,
-    .checkout-summary {
-        width: 100%;
-
-        box-sizing: border-box;
-
-        padding: 22px 18px;
-    }
-
-
-    .checkout-summary {
-        order: -1;
-    }
-
-
-    .checkout-product {
-        gap: 10px;
-    }
-
-
-    .checkout-product img {
-        width: 60px;
-        height: 60px;
-    }
-
-
-    .checkout-product-info h3 {
-        font-size: 13px;
-    }
-
-
-    .checkout-total strong {
-        font-size: 17px;
-    }
-
-
-    /* =====================================================
-       PAIEMENT
-    ===================================================== */
-
-    .payment-option {
-        padding: 15px;
-
-        gap: 10px;
-    }
+  
 
 
     .payment-option span {
@@ -7213,16 +7675,6 @@ img {
     }
 
 
-    .product-card img {
-        height: 160px;
-    }
-
-
-    .product-card h3 {
-        font-size: 12px;
-    }
-
-
     .product-btn {
         padding: 9px 8px;
 
@@ -7309,38 +7761,7 @@ img {
 }
 
 
-/* =========================================================
-   FIN RESPONSIVE GLOBAL
-========================================================= */t img {
-        width: 60px;
-        height: 60px;
-    }
 
-
-    .checkout-product-info h3 {
-        font-size: 13px;
-    }
-
-
-    .checkout-total strong {
-        font-size: 17px;
-    }
-
-
-    /* =====================================================
-       PAIEMENT
-    ===================================================== */
-
-    .payment-option {
-        padding: 15px;
-
-        gap: 10px;
-    }
-
-
-    .payment-option span {
-        font-size: 14px;
-    }
 
 
     /* =====================================================
@@ -7481,1400 +7902,7 @@ img {
         font-size: 12px;
     }
 
-
-
-/* =========================================================
-   5. TRÈS PETIT TÉLÉPHONE
-   400px ET MOINS
-========================================================= */
-
-@media (max-width: 400px) {
-
-
-    /* -------------------------
-       ACCUEIL
-    ------------------------- */
-
-    .categories-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-
-        gap: 8px;
-    }
-
-
-    .category-card img {
-        height: 175px;
-    }
-
-
-    .categories h2 {
-        font-size: 27px;
-    }
-
-
-    /* -------------------------
-       PRODUITS
-    ------------------------- */
-
-    .products-grid {
-        gap: 10px 7px;
-    }
-
-
-    .product-card {
-        padding: 9px;
-    }
-
-
-    .product-card img {
-        height: 160px;
-    }
-
-
-    .product-card h3 {
-        font-size: 12px;
-    }
-
-
-    .product-btn {
-        padding: 9px 8px;
-
-        font-size: 11px;
-    }
-
-
-    /* -------------------------
-       BANNIÈRE
-    ------------------------- */
-
-    .modern-shop-banner {
-        height: 290px;
-    }
-
-
-    .modern-shop-banner-overlay {
-        padding: 15px 12px;
-    }
-
-
-    .banner-content h1 {
-        font-size: 25px;
-    }
-
-
-    .banner-description {
-        font-size: 11px;
-
-        line-height: 1.4;
-    }
-
-
-    .banner-button {
-        padding: 10px 12px;
-
-        font-size: 10px;
-    }
-
-
-    /* -------------------------
-       BOUTIQUE
-    ------------------------- */
-
-    .modern-products-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-
-        gap: 25px 8px;
-    }
-
-
-    .modern-product-image {
-        height: 180px;
-    }
-
-
-    .modern-product-name {
-        font-size: 12px;
-    }
-
-
-    .modern-current-price {
-        font-size: 12px;
-    }
-
-
-    /* -------------------------
-       CONTACT
-    ------------------------- */
-
-    .contact-hero h1 {
-        font-size: 28px;
-    }
-
-
-    /* -------------------------
-       FOOTER
-    ------------------------- */
-
-    .footer-container {
-        grid-template-columns: 1fr;
-    }
-
-}   
-
-
-/* =========================================================
-   FIN RESPONSIVE GLOBAL
-========================================================= */t img {
-        width: 60px;
-        height: 60px;
-    }
-
-
-    .checkout-product-info h3 {
-        font-size: 13px;
-    }
-
-
-    .checkout-total strong {
-        font-size: 17px;
-    }
-
-
-    /* =====================================================
-       PAIEMENT
-    ===================================================== */
-
-    .payment-option {
-        padding: 15px;
-
-        gap: 10px;
-    }
-
-
-    .payment-option span {
-        font-size: 14px;
-    }
-
-
-    /* =====================================================
-       CONTACT
-    ===================================================== */
-
-    .contact-hero {
-        min-height: 300px;
-
-        padding: 55px 15px;
-    }
-
-
-    .contact-hero h1 {
-        font-size: 32px;
-
-        line-height: 1.2;
-    }
-
-
-    .contact-hero p {
-        font-size: 14px;
-        line-height: 1.7;
-    }
-
-
-    .contact-info-section,
-    .contact-main-section,
-    .location-section {
-        padding: 55px 15px;
-    }
-
-
-    .contact-info-grid {
-        grid-template-columns: 1fr;
-    }
-
-
-    .contact-info-card {
-        padding: 22px 18px;
-    }
-
-
-    .contact-main-section {
-        grid-template-columns: 1fr;
-
-        gap: 25px;
-    }
-
-
-    .contact-form-container {
-        padding: 25px 18px;
-
-        border-radius: 18px;
-    }
-
-
-    .contact-form-row {
-        grid-template-columns: 1fr;
-
-        gap: 0;
-    }
-
-
-    .contact-side-box {
-        padding: 35px 22px;
-
-        border-radius: 18px;
-    }
-
-
-    .contact-side-box h2 {
-        font-size: 29px;
-    }
-
-
-    .location-container {
-        grid-template-columns: 1fr;
-
-        min-height: auto;
-    }
-
-
-    .location-map,
-    .location-map iframe {
-        min-height: 320px;
-    }
-
-
-    .location-card {
-        min-height: auto;
-
-        padding: 30px 22px;
-    }
-
-
-    /* =====================================================
-       FOOTER
-    ===================================================== */
-
-    .footer-container {
-        padding: 45px 20px;
-
-        display: grid;
-
-        grid-template-columns: repeat(2, 1fr);
-
-        gap: 30px 20px;
-    }
-
-
-    .footer-col {
-        min-width: 0;
-    }
-
-
-    .footer-col img {
-        width: 140px;
-    }
-
-
-    .footer-col h3 {
-        font-size: 17px;
-    }
-
-
-    .footer-col p,
-    .footer-col a {
-        font-size: 13px;
-
-        line-height: 1.6;
-    }
-
-
-    .footer-bottom {
-        padding: 20px 15px;
-
-        font-size: 12px;
-    }
-
-
-
-/* =========================================================
-   5. TRÈS PETIT TÉLÉPHONE
-   400px ET MOINS
-========================================================= */
-
-@media (max-width: 400px) {
-
-
-    /* -------------------------
-       ACCUEIL
-    ------------------------- */
-
-    .categories-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-
-        gap: 8px;
-    }
-
-
-    .category-card img {
-        height: 175px;
-    }
-
-
-    .categories h2 {
-        font-size: 27px;
-    }
-
-
-    /* -------------------------
-       PRODUITS
-    ------------------------- */
-
-    .products-grid {
-        gap: 10px 7px;
-    }
-
-
-    .product-card {
-        padding: 9px;
-    }
-
-
-    .product-card img {
-        height: 160px;
-    }
-
-
-    .product-card h3 {
-        font-size: 12px;
-    }
-
-
-    .product-btn {
-        padding: 9px 8px;
-
-        font-size: 11px;
-    }
-
-
-    /* -------------------------
-       BANNIÈRE
-    ------------------------- */
-
-    .modern-shop-banner {
-        height: 290px;
-    }
-
-
-    .modern-shop-banner-overlay {
-        padding: 15px 12px;
-    }
-
-
-    .banner-content h1 {
-        font-size: 25px;
-    }
-
-
-    .banner-description {
-        font-size: 11px;
-
-        line-height: 1.4;
-    }
-
-
-    .banner-button {
-        padding: 10px 12px;
-
-        font-size: 10px;
-    }
-
-
-    /* -------------------------
-       BOUTIQUE
-    ------------------------- */
-
-    .modern-products-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-
-        gap: 25px 8px;
-    }
-
-
-    .modern-product-image {
-        height: 180px;
-    }
-
-
-    .modern-product-name {
-        font-size: 12px;
-    }
-
-
-    .modern-current-price {
-        font-size: 12px;
-    }
-
-
-    /* -------------------------
-       CONTACT
-    ------------------------- */
-
-    .contact-hero h1 {
-        font-size: 28px;
-    }
-
-
-    /* -------------------------
-       FOOTER
-    ------------------------- */
-
-    .footer-container {
-        grid-template-columns: 1fr;
-    }
-
-}   
-
-
-/* =========================================================
-   FIN RESPONSIVE GLOBAL
-========================================================= */t img {
-        width: 60px;
-        height: 60px;
-    }
-
-
-    .checkout-product-info h3 {
-        font-size: 13px;
-    }
-
-
-    .checkout-total strong {
-        font-size: 17px;
-    }
-
-
-    /* =====================================================
-       PAIEMENT
-    ===================================================== */
-
-    .payment-option {
-        padding: 15px;
-
-        gap: 10px;
-    }
-
-
-    .payment-option span {
-        font-size: 14px;
-    }
-
-
-    /* =====================================================
-       CONTACT
-    ===================================================== */
-
-    .contact-hero {
-        min-height: 300px;
-
-        padding: 55px 15px;
-    }
-
-
-    .contact-hero h1 {
-        font-size: 32px;
-
-        line-height: 1.2;
-    }
-
-
-    .contact-hero p {
-        font-size: 14px;
-        line-height: 1.7;
-    }
-
-
-    .contact-info-section,
-    .contact-main-section,
-    .location-section {
-        padding: 55px 15px;
-    }
-
-
-    .contact-info-grid {
-        grid-template-columns: 1fr;
-    }
-
-
-    .contact-info-card {
-        padding: 22px 18px;
-    }
-
-
-    .contact-main-section {
-        grid-template-columns: 1fr;
-
-        gap: 25px;
-    }
-
-
-    .contact-form-container {
-        padding: 25px 18px;
-
-        border-radius: 18px;
-    }
-
-
-    .contact-form-row {
-        grid-template-columns: 1fr;
-
-        gap: 0;
-    }
-
-
-    .contact-side-box {
-        padding: 35px 22px;
-
-        border-radius: 18px;
-    }
-
-
-    .contact-side-box h2 {
-        font-size: 29px;
-    }
-
-
-    .location-container {
-        grid-template-columns: 1fr;
-
-        min-height: auto;
-    }
-
-
-    .location-map,
-    .location-map iframe {
-        min-height: 320px;
-    }
-
-
-    .location-card {
-        min-height: auto;
-
-        padding: 30px 22px;
-    }
-
-
-    /* =====================================================
-       FOOTER
-    ===================================================== */
-
-    .footer-container {
-        padding: 45px 20px;
-
-        display: grid;
-
-        grid-template-columns: repeat(2, 1fr);
-
-        gap: 30px 20px;
-    }
-
-
-    .footer-col {
-        min-width: 0;
-    }
-
-
-    .footer-col img {
-        width: 140px;
-    }
-
-
-    .footer-col h3 {
-        font-size: 17px;
-    }
-
-
-    .footer-col p,
-    .footer-col a {
-        font-size: 13px;
-
-        line-height: 1.6;
-    }
-
-
-    .footer-bottom {
-        padding: 20px 15px;
-
-        font-size: 12px;
-    }
-
-
-
-
-/* =========================================================
-   5. TRÈS PETIT TÉLÉPHONE
-   400px ET MOINS
-========================================================= */
-
-@media (max-width: 400px) {
-
-
-    /* -------------------------
-       ACCUEIL
-    ------------------------- */
-
-    .categories-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-
-        gap: 8px;
-    }
-
-
-    .category-card img {
-        height: 175px;
-    }
-
-
-    .categories h2 {
-        font-size: 27px;
-    }
-
-
-    /* -------------------------
-       PRODUITS
-    ------------------------- */
-
-    .products-grid {
-        gap: 10px 7px;
-    }
-
-
-    .product-card {
-        padding: 9px;
-    }
-
-
-    .product-card img {
-        height: 160px;
-    }
-
-
-    .product-card h3 {
-        font-size: 12px;
-    }
-
-
-    .product-btn {
-        padding: 9px 8px;
-
-        font-size: 11px;
-    }
-
-
-    /* -------------------------
-       BANNIÈRE
-    ------------------------- */
-
-    .modern-shop-banner {
-        height: 290px;
-    }
-
-
-    .modern-shop-banner-overlay {
-        padding: 15px 12px;
-    }
-
-
-    .banner-content h1 {
-        font-size: 25px;
-    }
-
-
-    .banner-description {
-        font-size: 11px;
-
-        line-height: 1.4;
-    }
-
-
-    .banner-button {
-        padding: 10px 12px;
-
-        font-size: 10px;
-    }
-
-
-    /* -------------------------
-       BOUTIQUE
-    ------------------------- */
-
-    .modern-products-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-
-        gap: 25px 8px;
-    }
-
-
-    .modern-product-image {
-        height: 180px;
-    }
-
-
-    .modern-product-name {
-        font-size: 12px;
-    }
-
-
-    .modern-current-price {
-        font-size: 12px;
-    }
-
-
-    /* -------------------------
-       CONTACT
-    ------------------------- */
-
-    .contact-hero h1 {
-        font-size: 28px;
-    }
-
-
-    /* -------------------------
-       FOOTER
-    ------------------------- */
-
-    .footer-container {
-        grid-template-columns: 1fr;
-    }
-
-}   
-
-
-/* =========================================================
-   FIN RESPONSIVE GLOBAL
-========================================================= */t img {
-        width: 60px;
-        height: 60px;
-    }
-
-
-    .checkout-product-info h3 {
-        font-size: 13px;
-    }
-
-
-    .checkout-total strong {
-        font-size: 17px;
-    }
-
-
-    /* =====================================================
-       PAIEMENT
-    ===================================================== */
-
-    .payment-option {
-        padding: 15px;
-
-        gap: 10px;
-    }
-
-
-    .payment-option span {
-        font-size: 14px;
-    }
-
-
-    /* =====================================================
-       CONTACT
-    ===================================================== */
-
-    .contact-hero {
-        min-height: 300px;
-
-        padding: 55px 15px;
-    }
-
-
-    .contact-hero h1 {
-        font-size: 32px;
-
-        line-height: 1.2;
-    }
-
-
-    .contact-hero p {
-        font-size: 14px;
-        line-height: 1.7;
-    }
-
-
-    .contact-info-section,
-    .contact-main-section,
-    .location-section {
-        padding: 55px 15px;
-    }
-
-
-    .contact-info-grid {
-        grid-template-columns: 1fr;
-    }
-
-
-    .contact-info-card {
-        padding: 22px 18px;
-    }
-
-
-    .contact-main-section {
-        grid-template-columns: 1fr;
-
-        gap: 25px;
-    }
-
-
-    .contact-form-container {
-        padding: 25px 18px;
-
-        border-radius: 18px;
-    }
-
-
-    .contact-form-row {
-        grid-template-columns: 1fr;
-
-        gap: 0;
-    }
-
-
-    .contact-side-box {
-        padding: 35px 22px;
-
-        border-radius: 18px;
-    }
-
-
-    .contact-side-box h2 {
-        font-size: 29px;
-    }
-
-
-    .location-container {
-        grid-template-columns: 1fr;
-
-        min-height: auto;
-    }
-
-
-    .location-map,
-    .location-map iframe {
-        min-height: 320px;
-    }
-
-
-    .location-card {
-        min-height: auto;
-
-        padding: 30px 22px;
-    }
-
-
-    /* =====================================================
-       FOOTER
-    ===================================================== */
-
-    .footer-container {
-        padding: 45px 20px;
-
-        display: grid;
-
-        grid-template-columns: repeat(2, 1fr);
-
-        gap: 30px 20px;
-    }
-
-
-    .footer-col {
-        min-width: 0;
-    }
-
-
-    .footer-col img {
-        width: 140px;
-    }
-
-
-    .footer-col h3 {
-        font-size: 17px;
-    }
-
-
-    .footer-col p,
-    .footer-col a {
-        font-size: 13px;
-
-        line-height: 1.6;
-    }
-
-
-    .footer-bottom {
-        padding: 20px 15px;
-
-        font-size: 12px;
-    }
-
-
-
-
-/* =========================================================
-   5. TRÈS PETIT TÉLÉPHONE
-   400px ET MOINS
-========================================================= */
-
-@media (max-width: 400px) {
-
-
-    /* -------------------------
-       ACCUEIL
-    ------------------------- */
-
-    .categories-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-
-        gap: 8px;
-    }
-
-
-    .category-card img {
-        height: 175px;
-    }
-
-
-    .categories h2 {
-        font-size: 27px;
-    }
-
-
-    /* -------------------------
-       PRODUITS
-    ------------------------- */
-
-    .products-grid {
-        gap: 10px 7px;
-    }
-
-
-    .product-card {
-        padding: 9px;
-    }
-
-
-    .product-card img {
-        height: 160px;
-    }
-
-
-    .product-card h3 {
-        font-size: 12px;
-    }
-
-
-    .product-btn {
-        padding: 9px 8px;
-
-        font-size: 11px;
-    }
-
-
-    /* -------------------------
-       BANNIÈRE
-    ------------------------- */
-
-    .modern-shop-banner {
-        height: 290px;
-    }
-
-
-    .modern-shop-banner-overlay {
-        padding: 15px 12px;
-    }
-
-
-    .banner-content h1 {
-        font-size: 25px;
-    }
-
-
-    .banner-description {
-        font-size: 11px;
-
-        line-height: 1.4;
-    }
-
-
-    .banner-button {
-        padding: 10px 12px;
-
-        font-size: 10px;
-    }
-
-
-    /* -------------------------
-       BOUTIQUE
-    ------------------------- */
-
-    .modern-products-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-
-        gap: 25px 8px;
-    }
-
-
-    .modern-product-image {
-        height: 180px;
-    }
-
-
-    .modern-product-name {
-        font-size: 12px;
-    }
-
-
-    .modern-current-price {
-        font-size: 12px;
-    }
-
-
-    /* -------------------------
-       CONTACT
-    ------------------------- */
-
-    .contact-hero h1 {
-        font-size: 28px;
-    }
-
-
-    /* -------------------------
-       FOOTER
-    ------------------------- */
-
-    .footer-container {
-        grid-template-columns: 1fr;
-    }
-
-}   
-
-
-/* =========================================================
-   FIN RESPONSIVE GLOBAL
-========================================================= */t img {
-        width: 60px;
-        height: 60px;
-    }
-
-
-    .checkout-product-info h3 {
-        font-size: 13px;
-    }
-
-
-    .checkout-total strong {
-        font-size: 17px;
-    }
-
-
-    /* =====================================================
-       PAIEMENT
-    ===================================================== */
-
-    .payment-option {
-        padding: 15px;
-
-        gap: 10px;
-    }
-
-
-    .payment-option span {
-        font-size: 14px;
-    }
-
-
-    /* =====================================================
-       CONTACT
-    ===================================================== */
-
-    .contact-hero {
-        min-height: 300px;
-
-        padding: 55px 15px;
-    }
-
-
-    .contact-hero h1 {
-        font-size: 32px;
-
-        line-height: 1.2;
-    }
-
-
-    .contact-hero p {
-        font-size: 14px;
-        line-height: 1.7;
-    }
-
-
-    .contact-info-section,
-    .contact-main-section,
-    .location-section {
-        padding: 55px 15px;
-    }
-
-
-    .contact-info-grid {
-        grid-template-columns: 1fr;
-    }
-
-
-    .contact-info-card {
-        padding: 22px 18px;
-    }
-
-
-    .contact-main-section {
-        grid-template-columns: 1fr;
-
-        gap: 25px;
-    }
-
-
-    .contact-form-container {
-        padding: 25px 18px;
-
-        border-radius: 18px;
-    }
-
-
-    .contact-form-row {
-        grid-template-columns: 1fr;
-
-        gap: 0;
-    }
-
-
-    .contact-side-box {
-        padding: 35px 22px;
-
-        border-radius: 18px;
-    }
-
-
-    .contact-side-box h2 {
-        font-size: 29px;
-    }
-
-
-    .location-container {
-        grid-template-columns: 1fr;
-
-        min-height: auto;
-    }
-
-
-    .location-map,
-    .location-map iframe {
-        min-height: 320px;
-    }
-
-
-    .location-card {
-        min-height: auto;
-
-        padding: 30px 22px;
-    }
-
-
-    /* =====================================================
-       FOOTER
-    ===================================================== */
-
-    .footer-container {
-        padding: 45px 20px;
-
-        display: grid;
-
-        grid-template-columns: repeat(2, 1fr);
-
-        gap: 30px 20px;
-    }
-
-
-    .footer-col {
-        min-width: 0;
-    }
-
-
-    .footer-col img {
-        width: 140px;
-    }
-
-
-    .footer-col h3 {
-        font-size: 17px;
-    }
-
-
-    .footer-col p,
-    .footer-col a {
-        font-size: 13px;
-
-        line-height: 1.6;
-    }
-
-
-    .footer-bottom {
-        padding: 20px 15px;
-
-        font-size: 12px;
-    }
-
-
-
-
-/* =========================================================
-   5. TRÈS PETIT TÉLÉPHONE
-   400px ET MOINS
-========================================================= */
-
-@media (max-width: 400px) {
-
-
-    /* -------------------------
-       ACCUEIL
-    ------------------------- */
-
-    .categories-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-
-        gap: 8px;
-    }
-
-
-    .category-card img {
-        height: 175px;
-    }
-
-
-    .categories h2 {
-        font-size: 27px;
-    }
-
-
-    /* -------------------------
-       PRODUITS
-    ------------------------- */
-
-    .products-grid {
-        gap: 10px 7px;
-    }
-
-
-    .product-card {
-        padding: 9px;
-    }
-
-
-    .product-card img {
-        height: 160px;
-    }
-
-
-    .product-card h3 {
-        font-size: 12px;
-    }
-
-
-    .product-btn {
-        padding: 9px 8px;
-
-        font-size: 11px;
-    }
-
-
-    /* -------------------------
-       BANNIÈRE
-    ------------------------- */
-
-    .modern-shop-banner {
-        height: 290px;
-    }
-
-
-    .modern-shop-banner-overlay {
-        padding: 15px 12px;
-    }
-
-
-    .banner-content h1 {
-        font-size: 25px;
-    }
-
-
-    .banner-description {
-        font-size: 11px;
-
-        line-height: 1.4;
-    }
-
-
-    .banner-button {
-        padding: 10px 12px;
-
-        font-size: 10px;
-    }
-
-
-    /* -------------------------
-       BOUTIQUE
-    ------------------------- */
-
-    .modern-products-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-
-        gap: 25px 8px;
-    }
-
-
-    .modern-product-image {
-        height: 180px;
-    }
-
-
-    .modern-product-name {
-        font-size: 12px;
-    }
-
-
-    .modern-current-price {
-        font-size: 12px;
-    }
-
-
-    /* -------------------------
-       CONTACT
-    ------------------------- */
-
-    .contact-hero h1 {
-        font-size: 28px;
-    }
-
-
-    /* -------------------------
-       FOOTER
-    ------------------------- */
-
-    .footer-container {
-        grid-template-columns: 1fr;
-    }
-
-}   
+  
 
 
 /* =========================================================
@@ -9167,6 +8195,9 @@ img {
 
 /* =========================================================
    CARTES PRODUITS ACCUEIL - PREMIUM
+
+   Couche tardive conservée : ces règles complètent et remplacent
+   volontairement certaines cartes Boutique définies plus haut.
 ========================================================= */
 
 .popular-products,
@@ -9275,6 +8306,23 @@ img {
     font-size: 10px;
 }
 
+/* =====================================================
+   INTERACTION BOUTON PRODUIT
+===================================================== */
+
+.modern-product-button,
+.modern-add-cart-button {
+    transition:
+        transform 0.08s ease,
+        box-shadow 0.08s ease;
+}
+
+.modern-product-button:active,
+.modern-add-cart-button:active {
+    transform: translateY(4px) scale(0.96);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.20);
+}
+
 @media (max-width: 768px) {
     .modern-product-image {
         height: 235px;
@@ -9307,6 +8355,9 @@ img {
 
 /* =========================================================
    PRODUITS SIMILAIRES ET ANCIENNES CARTES
+
+   Couche tardive conservée : elle remplace volontairement les styles
+   historiques de `.products-grid` et `.product-card` définis plus haut.
 ========================================================= */
 
 .similar-products-grid,
@@ -9414,6 +8465,9 @@ img {
         padding: 14px;
     }
 }
+/* HEADER — CORRECTIF TARDIF GRAND ÉCRAN
+   Conservé en fin de feuille : il remplace volontairement les valeurs
+   Header des breakpoints précédents jusqu’à 1600px. */
 @media (max-width: 1600px) {
 
     .header {
@@ -9457,49 +8511,8 @@ img {
         flex: none;
     }
 
-    @media (max-width: 1600px) {
-
-    .header {
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100%;
-
-        height: 120px;
-        min-height: 120px;
-
-        padding: 0 25px;
-
-        display: flex;
-        align-items: center;
-        justify-content: center;
-
-        box-sizing: border-box;
-
-        z-index: 1000;
-
-        gap: initial;
-
-        background: #fef4f7;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
-    }
-
-    body {
-        padding-top: 120px;
-    }
-
-    .header .logo{
-        width:120px;
-    }
-
-    /* =====================================================
-       MENU
-       ===================================================== */
-
-    .header .menu {
-        flex: none;
-    }
 }
+
 @media (max-width: 550px) {
     .similar-product-image,
     .product-card > img {
@@ -9516,85 +8529,35 @@ img {
         font-size: 13px;
     }
 }
-}
-
-/* =====================================================
-   EFFET DE PRESSION - BOUTON RECHERCHE
-===================================================== */
-
-.modern-search > button {
-    transition:
-        background 0.2s ease,
-        transform 0.08s ease,
-        box-shadow 0.08s ease;
-}
-
-/* =========================================================
-   BOUTON RECHERCHER
-========================================================= */
 
 .modern-search > button {
     height: 50px;
-
     border: none;
-
     padding: 0 25px;
-
     background: #dc4e76;
-
     color: #fff;
-
     border-radius: 8px;
-
     font-size: 13px;
-
     font-weight: 600;
-
     cursor: pointer;
-
     white-space: nowrap;
-
     transition:
         background 0.3s ease,
         transform 0.3s ease,
         box-shadow 0.3s ease;
 }
 
-
-/* SURVOL */
-
 .modern-search > button:hover {
     background: #f22b63;
-
     transform: translateY(-2px);
-
-    box-shadow:
-        0 8px 20px rgba(220, 78, 118, 0.25);
+    box-shadow: 0 8px 20px rgba(220, 78, 118, 0.25);
 }
-
-
 
 .modern-search > button:active {
     transform: translateY(2px) scale(0.96);
 
     box-shadow:
         0 1px 2px rgba(0, 0, 0, 0.20);
-}
-/* =====================================================
-   EFFET "VRAI BOUTON" AU CLIC
-===================================================== */
-
-.modern-product-button,
-.modern-add-cart-button {
-    transition:
-        transform 0.08s ease,
-        box-shadow 0.08s ease;
-}
-
-.modern-product-button:active,
-.modern-add-cart-button:active {
-    transform: translateY(4px) scale(0.96);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.20);
 }
 /* =========================================================
    BOUTONS CATÉGORIES

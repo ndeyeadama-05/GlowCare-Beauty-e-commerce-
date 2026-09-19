@@ -1,0 +1,41 @@
+:root {
+  /* Couleurs */
+  --color-rose-poudre: #E8B4BC;
+  --color-rose-profond: #C97B8A;
+  --color-rose-clair: #F6DEE2;
+  --color-creme: #FBF7F4;
+  --color-blanc: #FFFFFF;
+  --color-anthracite: #2B2420;
+  --color-anthracite-soft: #4A3F38;
+  --color-texte: #3A322E;
+  --color-texte-muted: #8A7E78;
+  --color-bordure: #EDE3DF;
+  --color-succes: #4C8C6B;
+  --color-erreur: #C1594B;
+  --color-attente: #C99A3B;
+
+  /* Wave / Orange Money / Card brand accents (usage neutre, pas de logos officiels reproduits) */
+  --color-wave: #1DC8DD;
+  --color-orange-money: #FF7900;
+  --color-card: #2B2420;
+
+  /* Typographie */
+  --font-titre: 'Playfair Display', Georgia, serif;
+  --font-texte: 'Poppins', 'Inter', system-ui, sans-serif;
+
+  /* Espacements */
+  --space-xs: 0.5rem;
+  --space-sm: 1rem;
+  --space-md: 1.5rem;
+  --space-lg: 2.5rem;
+  --space-xl: 4rem;
+
+  /* Rayons / ombres */
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 24px;
+  --shadow-soft: 0 8px 24px rgba(43, 36, 32, 0.08);
+  --shadow-hover: 0 14px 32px rgba(201, 123, 138, 0.22);
+
+  --container-max: 1280px;
+}

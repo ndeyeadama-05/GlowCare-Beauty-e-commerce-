@@ -1,3 +1,4 @@
+```php
 <?php
 
 session_start();
@@ -10,6 +11,11 @@ if ($id <= 0) {
     header("Location: boutique.php");
     exit;
 }
+
+
+/* =========================================================
+   RÉCUPÉRATION DU PRODUIT
+========================================================= */
 
 $stmt = $pdo->prepare("
     SELECT *
@@ -26,6 +32,11 @@ if (!$produit) {
     exit;
 }
 
+
+/* =========================================================
+   INFORMATIONS PRODUIT
+========================================================= */
+
 $prix = (float) $produit['prix'];
 
 $ancienPrix = isset($produit['ancien_prix'])
@@ -33,7 +44,6 @@ $ancienPrix = isset($produit['ancien_prix'])
     : 0;
 
 $stock = (int) $produit['stock'];
-
 
 
 /* =========================================================
@@ -45,10 +55,12 @@ $produitsSimilaires = [];
 if (!empty($produit['categorie_id'])) {
 
     $stmtSimilaires = $pdo->prepare("
-        SELECT produits.*, categories.nom AS categorie_nom
+        SELECT
+            produits.*,
+            categories.nom AS categorie_nom
         FROM produits
         LEFT JOIN categories
-        ON produits.categorie_id = categories.id
+            ON produits.categorie_id = categories.id
         WHERE produits.categorie_id = ?
         AND produits.id != ?
         ORDER BY produits.id DESC
@@ -62,7 +74,6 @@ if (!empty($produit['categorie_id'])) {
 
     $produitsSimilaires = $stmtSimilaires->fetchAll(PDO::FETCH_ASSOC);
 }
-
 
 
 include 'includes/header.php';
@@ -81,9 +92,9 @@ include 'includes/header.php';
     <div class="product-container">
 
 
-        <!-- ==============================
-             GALERIE
-        ============================== -->
+        <!-- =====================================================
+             GALERIE PRODUIT
+        ====================================================== -->
 
         <div class="product-gallery">
 
@@ -98,6 +109,8 @@ include 'includes/header.php';
             </div>
 
 
+            <!-- MINIATURES -->
+
             <div class="product-thumbnails">
 
                 <img
@@ -111,16 +124,20 @@ include 'includes/header.php';
 
 
 
-        <!-- ==============================
+        <!-- =====================================================
              INFORMATIONS PRODUIT
-        ============================== -->
+        ====================================================== -->
 
         <div class="product-info">
+
+            <!-- CATÉGORIE -->
 
             <span class="product-category-label">
                 GlowCare Beauty
             </span>
 
+
+            <!-- NOM -->
 
             <h1>
                 <?= htmlspecialchars($produit['nom']) ?>
@@ -181,7 +198,7 @@ include 'includes/header.php';
             </div>
 
 
-            <!-- DESCRIPTION -->
+            <!-- DESCRIPTION COURTE -->
 
             <?php if (!empty($produit['description'])): ?>
 
@@ -223,9 +240,9 @@ include 'includes/header.php';
             <?php endif; ?>
 
 
-            <!-- ==============================
-                 AJOUTER AU PANIER
-            ============================== -->
+            <!-- =================================================
+                 AJOUT AU PANIER
+            ================================================== -->
 
             <?php if ($stock > 0): ?>
 
@@ -235,12 +252,16 @@ include 'includes/header.php';
                     class="product-add-form"
                 >
 
+                    <!-- ID PRODUIT -->
+
                     <input
                         type="hidden"
                         name="produit_id"
-                        value="<?= $produit['id'] ?>"
+                        value="<?= (int) $produit['id'] ?>"
                     >
 
+
+                    <!-- QUANTITÉ -->
 
                     <div class="quantity-box">
 
@@ -272,7 +293,7 @@ include 'includes/header.php';
                     </div>
 
 
-                    <!-- RETOUR SUR LA PAGE ACTUELLE -->
+                    <!-- PAGE DE RETOUR -->
 
                     <input
                         type="hidden"
@@ -280,6 +301,8 @@ include 'includes/header.php';
                         value="<?= htmlspecialchars($_SERVER['REQUEST_URI']) ?>"
                     >
 
+
+                    <!-- ACTIONS -->
 
                     <div class="product-actions">
 
@@ -292,9 +315,10 @@ include 'includes/header.php';
 
 
                         <a
-                            href="https://wa.me/221770000000"
+                            href="https://wa.me/22177"
                             class="whatsapp-btn"
                             target="_blank"
+                            rel="noopener noreferrer"
                         >
                             Commander sur WhatsApp
                         </a>
@@ -315,7 +339,6 @@ include 'includes/header.php';
 
             <?php endif; ?>
 
-
         </div>
 
     </div>
@@ -325,7 +348,7 @@ include 'includes/header.php';
 
 
 <!-- =========================================================
-     DESCRIPTION
+     DESCRIPTION COMPLÈTE
 ========================================================= -->
 
 <?php if (!empty($produit['description'])): ?>
@@ -352,65 +375,121 @@ include 'includes/header.php';
 
 <!-- =========================================================
      PRODUITS SIMILAIRES
+     MÊME DESIGN QUE LES PRODUITS DE LA BOUTIQUE
 ========================================================= -->
 
 <?php if (!empty($produitsSimilaires)): ?>
 
-<section class="similar-products">
+<section class="related-products">
 
     <h2>
         Produits similaires
     </h2>
 
-    <div class="similar-products-grid">
+
+    <div class="modern-products-grid">
 
         <?php foreach ($produitsSimilaires as $produitSimilaire): ?>
 
+
             <?php
 
+            $prixSimilaire = (float) $produitSimilaire['prix'];
+
+            $ancienPrixSimilaire = !empty(
+                $produitSimilaire['ancien_prix']
+            )
+                ? (float) $produitSimilaire['ancien_prix']
+                : 0;
+
             $promoSimilaire = (
-                !empty($produitSimilaire['ancien_prix']) &&
-                $produitSimilaire['ancien_prix'] > $produitSimilaire['prix']
+                $ancienPrixSimilaire > 0 &&
+                $ancienPrixSimilaire > $prixSimilaire
             );
 
-            $ruptureSimilaire = (
-                (int) $produitSimilaire['stock'] <= 0
-            );
+            $stockSimilaire = (int) $produitSimilaire['stock'];
 
             ?>
 
-            <article class="similar-product-card">
+
+            <!-- =================================================
+                 CARTE PRODUIT
+            ================================================== -->
+
+            <article class="modern-product-card">
 
 
-                <!-- IMAGE -->
+                <!-- =================================================
+                     IMAGE
+                ================================================== -->
 
-                <div class="similar-product-image">
+                <div class="modern-product-image">
+
+
+                    <!-- BADGE PROMO -->
 
                     <?php if ($promoSimilaire): ?>
 
-                        <span class="similar-product-badge">
+                        <span class="modern-product-badge promo">
                             PROMO
                         </span>
 
                     <?php endif; ?>
 
 
+                    <!-- BADGE RUPTURE -->
+
+                    <?php if ($stockSimilaire <= 0): ?>
+
+                        <span class="modern-product-badge new">
+                            RUPTURE
+                        </span>
+
+                    <?php endif; ?>
+
+
+                    <!-- IMAGE -->
+
                     <img
                         src="assets/images/<?= htmlspecialchars($produitSimilaire['image']) ?>"
                         alt="<?= htmlspecialchars($produitSimilaire['nom']) ?>"
                     >
 
+
+                    <!-- =================================================
+                         OVERLAY
+                    ================================================== -->
+
+                    <div class="modern-product-overlay">
+
+                        <a
+                            href="produit.php?id=<?= (int) $produitSimilaire['id'] ?>"
+                        >
+
+                            Voir le produit
+
+                            <span>→</span>
+
+                        </a>
+
+                    </div>
+
                 </div>
 
 
-                <!-- INFORMATIONS -->
 
-                <div class="similar-product-info">
+                <!-- =================================================
+                     INFORMATIONS
+                ================================================== -->
 
+                <div class="modern-product-info">
+
+
+                    <!-- CATÉGORIE -->
 
                     <?php if (!empty($produitSimilaire['categorie_nom'])): ?>
 
-                        <p class="similar-product-category">
+                        <p class="modern-product-category">
 
                             <?= htmlspecialchars(
                                 $produitSimilaire['categorie_nom']
@@ -421,7 +500,9 @@ include 'includes/header.php';
                     <?php endif; ?>
 
 
-                    <h3 class="similar-product-name">
+                    <!-- NOM -->
+
+                    <h3 class="modern-product-name">
 
                         <?= htmlspecialchars(
                             $produitSimilaire['nom']
@@ -430,30 +511,39 @@ include 'includes/header.php';
                     </h3>
 
 
-                    <!-- PRIX -->
+                    <!-- =================================================
+                         PRIX
+                    ================================================== -->
 
-                    <div class="similar-product-price">
+                    <div class="modern-product-price">
 
-                        <span class="similar-current-price">
+
+                        <!-- PRIX ACTUEL -->
+
+                        <span class="modern-current-price">
 
                             <?= number_format(
-                                $produitSimilaire['prix'],
+                                $prixSimilaire,
                                 0,
                                 ',',
                                 ' '
                             ) ?>
 
-                            <small>FCFA</small>
+                            <small>
+                                FCFA
+                            </small>
 
                         </span>
 
 
+                        <!-- ANCIEN PRIX -->
+
                         <?php if ($promoSimilaire): ?>
 
-                            <span class="similar-old-price">
+                            <span class="modern-old-price">
 
                                 <?= number_format(
-                                    $produitSimilaire['ancien_prix'],
+                                    $ancienPrixSimilaire,
                                     0,
                                     ',',
                                     ' '
@@ -465,24 +555,18 @@ include 'includes/header.php';
 
                         <?php endif; ?>
 
+
                     </div>
 
 
-                    <!-- STOCK -->
 
-                    <?php if ($ruptureSimilaire): ?>
+                    <!-- =================================================
+                         STOCK
+                    ================================================== -->
 
-                        <p class="similar-stock unavailable">
+                    <?php if ($stockSimilaire > 0): ?>
 
-                            <span></span>
-
-                            Rupture de stock
-
-                        </p>
-
-                    <?php else: ?>
-
-                        <p class="similar-stock available">
+                        <p class="modern-stock available">
 
                             <span></span>
 
@@ -490,25 +574,95 @@ include 'includes/header.php';
 
                         </p>
 
+                    <?php else: ?>
+
+                        <p class="modern-stock unavailable">
+
+                            <span></span>
+
+                            Rupture de stock
+
+                        </p>
+
                     <?php endif; ?>
 
 
-                    <!-- BOUTON -->
 
-                    <a
-                        href="produit.php?id=<?= $produitSimilaire['id'] ?>"
-                        class="similar-product-button"
-                    >
-                        <span>Découvrir</span>
+                    <!-- =================================================
+                         ACTIONS
+                    ================================================== -->
 
-                        <strong>→</strong>
+                    <div class="modern-product-actions">
 
-                    </a>
 
+                        <!-- VOIR LE PRODUIT -->
+
+                        <a
+                            href="produit.php?id=<?= (int) $produitSimilaire['id'] ?>"
+                            class="modern-product-button"
+                        >
+
+                            <span>
+                                Découvrir
+                            </span>
+
+                            <strong>
+                                →
+                            </strong>
+
+                        </a>
+
+
+
+                        <!-- AJOUTER AU PANIER -->
+
+                        <?php if ($stockSimilaire > 0): ?>
+
+                            <form
+                                action="panier.php"
+                                method="POST"
+                                class="modern-add-cart-form"
+                            >
+
+                                <input
+                                    type="hidden"
+                                    name="produit_id"
+                                    value="<?= (int) $produitSimilaire['id'] ?>"
+                                >
+
+
+                                <input
+                                    type="hidden"
+                                    name="quantite"
+                                    value="1"
+                                >
+
+
+                                <input
+                                    type="hidden"
+                                    name="retour"
+                                    value="<?= htmlspecialchars($_SERVER['REQUEST_URI']) ?>"
+                                >
+
+
+                                <button
+                                    type="submit"
+                                    class="modern-add-cart-button"
+                                >
+                                    Ajouter
+                                </button>
+
+                            </form>
+
+                        <?php endif; ?>
+
+
+                    </div>
 
                 </div>
 
             </article>
+
 
         <?php endforeach; ?>
 
@@ -521,7 +675,7 @@ include 'includes/header.php';
 
 
 <!-- =========================================================
-     JAVASCRIPT QUANTITÉ
+     JAVASCRIPT — QUANTITÉ
 ========================================================= -->
 
 <script>
@@ -530,7 +684,15 @@ function decreaseQuantity() {
 
     const quantity = document.getElementById('quantity');
 
+    if (!quantity) {
+        return;
+    }
+
     let value = parseInt(quantity.value);
+
+    if (isNaN(value)) {
+        value = 1;
+    }
 
     if (value > 1) {
 
@@ -545,7 +707,15 @@ function increaseQuantity(stock) {
 
     const quantity = document.getElementById('quantity');
 
+    if (!quantity) {
+        return;
+    }
+
     let value = parseInt(quantity.value);
+
+    if (isNaN(value)) {
+        value = 1;
+    }
 
     if (value < stock) {
 
@@ -564,3 +734,4 @@ function increaseQuantity(stock) {
 ========================================================= -->
 
 <?php include 'includes/footer.php'; ?>
+```

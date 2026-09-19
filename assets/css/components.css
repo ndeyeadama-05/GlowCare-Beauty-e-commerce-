@@ -1,0 +1,246 @@
+/* =========================================================
+   BOUTONS
+   ========================================================= */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.85rem 1.75rem;
+  border-radius: var(--radius-md);
+  font-family: var(--font-texte);
+  font-weight: 600;
+  font-size: 0.95rem;
+  border: none;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+.btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.btn-primary {
+  background: var(--color-rose-profond);
+  color: var(--color-blanc);
+}
+.btn-primary:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-hover);
+  background: #b56777;
+}
+
+.btn-outline {
+  background: transparent;
+  color: var(--color-anthracite);
+  border: 1.5px solid var(--color-anthracite);
+}
+.btn-outline:hover:not(:disabled) {
+  background: var(--color-anthracite);
+  color: var(--color-blanc);
+}
+
+.btn-block { width: 100%; }
+.btn-lg { padding: 1.05rem 2rem; font-size: 1.05rem; }
+
+/* =========================================================
+   BADGES
+   ========================================================= */
+.badge {
+  display: inline-block;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.badge-nouveaute { background: var(--color-anthracite); color: var(--color-blanc); }
+.badge-populaire { background: var(--color-rose-profond); color: var(--color-blanc); }
+.badge-promo { background: var(--color-erreur); color: var(--color-blanc); }
+.badge-stock-faible { background: var(--color-attente); color: var(--color-blanc); }
+.badge-rupture { background: var(--color-texte-muted); color: var(--color-blanc); }
+
+/* =========================================================
+   CARTES PRODUIT
+   ========================================================= */
+.modern-products-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-md);
+}
+@media (max-width: 1100px) { .modern-products-grid { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 768px)  { .modern-products-grid { grid-template-columns: repeat(2, 1fr); gap: var(--space-sm); } }
+@media (max-width: 480px)  { .modern-products-grid { grid-template-columns: 1fr; } }
+
+.modern-product-card {
+  background: var(--color-blanc);
+  border: 1px solid var(--color-bordure);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  transition: box-shadow 0.25s ease, transform 0.25s ease;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.modern-product-card:hover {
+  box-shadow: var(--shadow-hover);
+  transform: translateY(-4px);
+}
+
+.modern-product-image {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  background: var(--color-rose-clair);
+  overflow: hidden;
+}
+.modern-product-image img {
+  width: 100%; height: 100%; object-fit: cover;
+  transition: transform 0.4s ease;
+}
+.modern-product-card:hover .modern-product-image img { transform: scale(1.06); }
+
+.modern-product-badge {
+  position: absolute;
+  top: 0.7rem; left: 0.7rem;
+  display: flex; flex-direction: column; gap: 0.35rem;
+}
+
+.modern-product-overlay {
+  position: absolute; inset: auto 0 0 0;
+  padding: 0.6rem;
+  background: linear-gradient(to top, rgba(0,0,0,0.35), transparent);
+  opacity: 0; transform: translateY(8px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.modern-product-card:hover .modern-product-overlay { opacity: 1; transform: translateY(0); }
+
+.modern-product-info { padding: 1rem 1.1rem 1.2rem; flex: 1; display: flex; flex-direction: column; gap: 0.3rem; }
+.modern-product-category { font-size: 0.75rem; color: var(--color-texte-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.modern-product-name { font-family: var(--font-titre); font-size: 1.05rem; color: var(--color-anthracite); }
+.modern-product-price { display: flex; align-items: baseline; gap: 0.5rem; margin-top: 0.2rem; }
+.modern-current-price { font-weight: 700; color: var(--color-rose-profond); font-size: 1.05rem; }
+.modern-old-price { text-decoration: line-through; color: var(--color-texte-muted); font-size: 0.85rem; }
+.modern-stock { font-size: 0.78rem; color: var(--color-texte-muted); }
+.modern-stock.faible { color: var(--color-attente); font-weight: 600; }
+.modern-stock.rupture { color: var(--color-erreur); font-weight: 600; }
+
+.modern-product-actions { display: flex; gap: 0.5rem; margin-top: 0.6rem; }
+.modern-product-button, .modern-add-cart-button {
+  flex: 1; text-align: center; padding: 0.6rem 0.5rem;
+  border-radius: var(--radius-sm); font-size: 0.85rem; font-weight: 600;
+  border: 1px solid var(--color-anthracite);
+}
+.modern-product-button { background: transparent; color: var(--color-anthracite); }
+.modern-add-cart-button { background: var(--color-anthracite); color: var(--color-blanc); border: none; cursor: pointer; }
+.modern-add-cart-button:hover { background: var(--color-rose-profond); }
+
+/* =========================================================
+   FORMULAIRES
+   ========================================================= */
+.form-group { margin-bottom: var(--space-sm); }
+.form-label { display: block; margin-bottom: 0.4rem; font-weight: 600; font-size: 0.9rem; color: var(--color-anthracite); }
+.form-control {
+  width: 100%; padding: 0.75rem 1rem;
+  border: 1.5px solid var(--color-bordure); border-radius: var(--radius-sm);
+  font-family: var(--font-texte); font-size: 0.95rem; background: var(--color-blanc);
+  transition: border-color 0.2s ease;
+}
+.form-control:focus { outline: none; border-color: var(--color-rose-profond); }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-sm); }
+@media (max-width: 600px) { .form-row { grid-template-columns: 1fr; } }
+
+.alert { padding: 0.9rem 1.1rem; border-radius: var(--radius-sm); margin-bottom: var(--space-sm); font-size: 0.92rem; }
+.alert-success { background: #E7F2EC; color: var(--color-succes); border: 1px solid #C7E3D3; }
+.alert-error   { background: #FBEAE7; color: var(--color-erreur); border: 1px solid #F1CFC7; }
+
+/* =========================================================
+   CHECKOUT : ÉTAPES
+   ========================================================= */
+.checkout-steps {
+  display: flex; align-items: center; gap: 0.5rem;
+  margin-bottom: var(--space-lg); overflow-x: auto;
+}
+.checkout-step {
+  display: flex; align-items: center; gap: 0.5rem;
+  font-size: 0.85rem; color: var(--color-texte-muted); white-space: nowrap;
+}
+.checkout-step .num {
+  width: 26px; height: 26px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--color-bordure); color: var(--color-anthracite); font-weight: 700; font-size: 0.8rem;
+}
+.checkout-step.active .num { background: var(--color-rose-profond); color: var(--color-blanc); }
+.checkout-step.active { color: var(--color-anthracite); font-weight: 600; }
+.checkout-step-sep { flex: 1; height: 1px; background: var(--color-bordure); min-width: 20px; }
+
+.checkout-summary {
+  background: var(--color-blanc); border: 1px solid var(--color-bordure);
+  border-radius: var(--radius-md); padding: var(--space-md);
+}
+.checkout-summary-row { display: flex; justify-content: space-between; padding: 0.5rem 0; font-size: 0.92rem; }
+.checkout-summary-row.total { font-weight: 700; font-size: 1.1rem; border-top: 1px solid var(--color-bordure); margin-top: 0.5rem; padding-top: 0.8rem; }
+
+/* =========================================================
+   MOYENS DE PAIEMENT
+   ========================================================= */
+.payment-methods { display: flex; flex-direction: column; gap: 0.8rem; }
+
+.payment-option {
+  display: flex; align-items: center; gap: 1rem;
+  padding: 1rem 1.2rem;
+  border: 1.5px solid var(--color-bordure);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease;
+  background: var(--color-blanc);
+}
+.payment-option:hover { border-color: var(--color-rose-poudre); }
+.payment-option.selected {
+  border-color: var(--color-rose-profond);
+  background: var(--color-rose-clair);
+}
+
+.payment-option input[type="radio"] {
+  width: 20px; height: 20px; accent-color: var(--color-rose-profond); flex-shrink: 0;
+}
+
+.payment-option-icon {
+  width: 44px; height: 44px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 0.95rem; color: var(--color-blanc); flex-shrink: 0;
+}
+.payment-option-icon.wave { background: var(--color-wave); }
+.payment-option-icon.orange-money { background: var(--color-orange-money); }
+.payment-option-icon.card { background: var(--color-card); }
+
+.payment-option-text strong { display: block; font-size: 0.98rem; color: var(--color-anthracite); }
+.payment-option-text span { font-size: 0.82rem; color: var(--color-texte-muted); }
+
+/* =========================================================
+   WHATSAPP
+   ========================================================= */
+.whatsapp-product-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem;
+  width: 100%; padding: 0.9rem 1.5rem;
+  background: #25D366; color: var(--color-blanc);
+  border-radius: var(--radius-md); font-weight: 700; font-size: 0.95rem;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.whatsapp-product-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 22px rgba(37,211,102,0.3); }
+.whatsapp-product-btn svg { width: 20px; height: 20px; flex-shrink: 0; }
+
+.whatsapp-float {
+  position: fixed; bottom: 22px; right: 22px; z-index: 999;
+  display: flex; align-items: center; gap: 0.6rem;
+  background: #25D366; color: var(--color-blanc);
+  padding: 0.85rem 1.2rem; border-radius: 999px;
+  box-shadow: 0 10px 26px rgba(37,211,102,0.35);
+  font-weight: 700; font-size: 0.9rem;
+  transition: transform 0.2s ease;
+}
+.whatsapp-float:hover { transform: translateY(-3px) scale(1.03); }
+.whatsapp-float svg { width: 24px; height: 24px; flex-shrink: 0; }
+.whatsapp-float .label { white-space: nowrap; }
+
+@media (max-width: 640px) {
+  .whatsapp-float { padding: 0.85rem; border-radius: 50%; }
+  .whatsapp-float .label { display: none; }
+}

@@ -1,11 +1,27 @@
 <?php
 
-session_start();
+require_once __DIR__ . '/config/env.php';
+require_once __DIR__ . '/config/database.php';
 
-include 'config/database.php';
 
-$isAjaxRequest = isset($_SERVER['HTTP_X_REQUESTED_WITH'])
-    && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest';
+/* =========================================================
+   SESSION
+========================================================= */
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
+
+/* =========================================================
+   AJAX
+========================================================= */
+
+$isAjaxRequest =
+    isset($_SERVER['HTTP_X_REQUESTED_WITH'])
+    &&
+    strtolower($_SERVER['HTTP_X_REQUESTED_WITH'])
+        === 'xmlhttprequest';
 
 
 /* =========================================================
@@ -23,26 +39,38 @@ if (!isset($_SESSION['panier'])) {
 
 if (
     $_SERVER['REQUEST_METHOD'] === 'POST'
-    && isset($_POST['produit_id'])
-    && !isset($_POST['newsletter_email'])
+    &&
+    isset($_POST['produit_id'])
+    &&
+    !isset($_POST['newsletter_email'])
 ) {
 
-    $produit_id = (int) ($_POST['produit_id'] ?? 0);
-    $quantite = (int) ($_POST['quantite'] ?? 1);
+    $produit_id =
+        (int) ($_POST['produit_id'] ?? 0);
+
+    $quantite =
+        (int) ($_POST['quantite'] ?? 1);
+
 
     if ($quantite < 1) {
         $quantite = 1;
     }
 
-    $stmtPanier = $pdo->prepare("
-        SELECT *
-        FROM produits
-        WHERE id = ?
-    ");
 
-    $stmtPanier->execute([$produit_id]);
+    $stmtPanier =
+        $pdo->prepare("
+            SELECT *
+            FROM produits
+            WHERE id = ?
+        ");
 
-    $produitPanier = $stmtPanier->fetch(PDO::FETCH_ASSOC);
+    $stmtPanier->execute([
+        $produit_id
+    ]);
+
+
+    $produitPanier =
+        $stmtPanier->fetch();
 
 
     if (!$produitPanier) {
@@ -52,10 +80,14 @@ if (
 
     } else {
 
-        $stock = (int) $produitPanier['stock'];
+        $stock =
+            (int) $produitPanier['stock'];
+
 
         $quantiteActuelle =
-            $_SESSION['panier'][$produit_id] ?? 0;
+            $_SESSION['panier'][$produit_id]
+            ?? 0;
+
 
         $nouvelleQuantite =
             $quantiteActuelle + $quantite;
@@ -66,7 +98,9 @@ if (
             $_SESSION['message_panier'] =
                 "Ce produit est en rupture de stock.";
 
-        } elseif ($nouvelleQuantite > $stock) {
+        } elseif (
+            $nouvelleQuantite > $stock
+        ) {
 
             $_SESSION['message_panier'] =
                 "Stock insuffisant. Il reste seulement "
@@ -84,24 +118,39 @@ if (
     }
 
 
-    /* ============================================
-       RETOUR SUR LA PAGE D'ACCUEIL
-    ============================================ */
-
     if ($isAjaxRequest) {
-        $messagePanierAjax = $_SESSION['message_panier'] ?? '';
-        unset($_SESSION['message_panier']);
 
-        header('Content-Type: application/json; charset=utf-8');
+        $messagePanierAjax =
+            $_SESSION['message_panier']
+            ?? '';
+
+        unset(
+            $_SESSION['message_panier']
+        );
+
+
+        header(
+            'Content-Type: application/json; charset=utf-8'
+        );
+
+
         echo json_encode([
             'success' => true,
             'message' => $messagePanierAjax,
-            'cartCount' => array_sum($_SESSION['panier'])
+            'cartCount' =>
+                array_sum($_SESSION['panier'])
         ]);
+
         exit;
     }
 
-    header("Location: /index.php");
+
+    header(
+        'Location: '
+        . BASE_URL
+        . '/index.php'
+    );
+
     exit;
 }
 
@@ -113,67 +162,89 @@ if (
 $messageNewsletter = '';
 $typeNewsletter = '';
 
+
 if (
     $_SERVER['REQUEST_METHOD'] === 'POST'
-    && isset($_POST['newsletter_email'])
+    &&
+    isset($_POST['newsletter_email'])
 ) {
 
-    $email = trim($_POST['newsletter_email']);
+    $email =
+        trim($_POST['newsletter_email']);
 
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+
+    if (
+        !filter_var(
+            $email,
+            FILTER_VALIDATE_EMAIL
+        )
+    ) {
 
         $messageNewsletter =
             "Veuillez entrer une adresse email valide.";
 
-        $typeNewsletter = "error";
+        $typeNewsletter =
+            "error";
 
     } else {
 
         try {
 
-            $sqlNewsletter = "
-                INSERT INTO newsletter (email)
-                VALUES (:email)
-            ";
-
             $stmtNewsletter =
-                $pdo->prepare($sqlNewsletter);
+                $pdo->prepare("
+                    INSERT INTO newsletter (email)
+                    VALUES (:email)
+                ");
+
 
             $stmtNewsletter->execute([
                 ':email' => $email
             ]);
 
+
             $messageNewsletter =
                 "Merci ! Vous êtes maintenant inscrit(e) à notre newsletter.";
 
-            $typeNewsletter = "success";
+            $typeNewsletter =
+                "success";
 
         } catch (PDOException $e) {
 
-            if ($e->getCode() == 23000) {
+            if (
+                $e->getCode() == 23000
+            ) {
 
                 $messageNewsletter =
                     "Cette adresse email est déjà inscrite.";
 
-                $typeNewsletter = "error";
+                $typeNewsletter =
+                    "error";
 
             } else {
 
                 $messageNewsletter =
                     "Une erreur est survenue. Veuillez réessayer.";
 
-                $typeNewsletter = "error";
+                $typeNewsletter =
+                    "error";
             }
         }
     }
 
+
     if ($isAjaxRequest) {
-        header('Content-Type: application/json; charset=utf-8');
+
+        header(
+            'Content-Type: application/json; charset=utf-8'
+        );
+
+
         echo json_encode([
             'success' => true,
             'message' => $messageNewsletter,
             'type' => $typeNewsletter
         ]);
+
         exit;
     }
 }
@@ -191,8 +262,11 @@ $sqlPopulaires = "
     LIMIT 4
 ";
 
+
 $resultPopulaires =
-    $pdo->query($sqlPopulaires)->fetchAll(PDO::FETCH_ASSOC);
+    $pdo->query(
+        $sqlPopulaires
+    )->fetchAll();
 
 
 /* =========================================================
@@ -207,42 +281,46 @@ $sqlNouveautes = "
     LIMIT 4
 ";
 
+
 $resultNouveautes =
-    $pdo->query($sqlNouveautes)->fetchAll(PDO::FETCH_ASSOC);
-
-
-/* =========================================================
-   NOMBRE TOTAL D'ARTICLES DANS LE PANIER
-========================================================= */
-
-$nombrePanier = array_sum($_SESSION['panier']);
+    $pdo->query(
+        $sqlNouveautes
+    )->fetchAll();
 
 
 /* =========================================================
    HEADER
 ========================================================= */
 
-include 'includes/header.php';
+include __DIR__ . '/includes/header.php';
 
 ?>
 
-<link rel="stylesheet" href="/GlowCare-Beauty/assets/css/style.css">
 
-
-<!-- =========================================================
-     HERO
-========================================================= -->
-
+<!-- HERO -->
+<!--
 <section class="hero">
 
-    <img src="assets/images/banner-accueil.webp" alt="GlowCare Beauty" class="hero-image">
+    <img
+        src="<?= BASE_URL ?>/assets/images/banner-accueil.webp"
+        alt="GlowCare Beauty"
+        class="hero-image"
+    >
+
+</section>
+-->
+<section class="hero">
+
+    <img
+        src="assets/images/banner-accueil.webp"
+        alt="Soins visage GlowCare Beauty"
+        class="hero-image"
+    >
 
 </section>
 
 
-<!-- =========================================================
-     CATÉGORIES
-========================================================= -->
+<!-- CATÉGORIES -->
 
 <section class="categories">
 
@@ -251,56 +329,104 @@ include 'includes/header.php';
     <div class="categories-grid">
 
 
-        <a href="categories/visage.php" class="category-card">
+        <a
+            href="<?= BASE_URL ?>/categories/visage.php"
+            class="category-card"
+        >
 
-            <img src="assets/images/Section-visage.png" alt="Soins Visage">
+            <img
+                src="<?= BASE_URL ?>/assets/images/Section-visage.png"
+                alt="Soins Visage"
+            >
 
-            <span>Soins Visage</span>
-
-        </a>
-
-
-        <a href="categories/cheveux.php" class="category-card">
-
-            <img src="assets/images/Section-cheuveux.png" alt="Soins Cheveux">
-
-            <span>Soins Cheveux</span>
-
-        </a>
-
-
-        <a href="categories/parapharmacie.php" class="category-card">
-
-            <img src="assets/images/Section-parapharma.png" alt="Parapharmacie">
-
-            <span>Parapharmacie</span>
+            <span>
+                Soins Visage
+            </span>
 
         </a>
 
 
-        <a href="categories/skincare-coreen.php" class="category-card">
+        <a
+            href="<?= BASE_URL ?>/categories/cheveux.php"
+            class="category-card"
+        >
 
-            <img src="assets/images/section-coreen-2.png" alt="Skin Care Coréen">
+            <img
+                src="<?= BASE_URL ?>/assets/images/Section-cheuveux.png"
+                alt="Soins Cheveux"
+            >
 
-            <span>Skin Care Coréen</span>
+            <span>
+                Soins Cheveux
+            </span>
 
         </a>
 
 
-        <a href="categories/maquillage.php" class="category-card">
+        <a
+            href="<?= BASE_URL ?>/categories/parapharmacie.php"
+            class="category-card"
+        >
 
-            <img src="assets/images/Section-maquillage.png" alt="Maquillage">
+            <img
+                src="<?= BASE_URL ?>/assets/images/Section-parapharma.png"
+                alt="Parapharmacie"
+            >
 
-            <span>Maquillage</span>
+            <span>
+                Parapharmacie
+            </span>
 
         </a>
 
 
-        <a href="categories/corps.php" class="category-card">
+        <a
+            href="<?= BASE_URL ?>/categories/skincare-coreen.php"
+            class="category-card"
+        >
 
-            <img src="assets/images/Section-corp.png" alt="Corps">
+            <img
+                src="<?= BASE_URL ?>/assets/images/section-coreen-2.png"
+                alt="Skin Care Coréen"
+            >
 
-            <span>Corps</span>
+            <span>
+                Skin Care Coréen
+            </span>
+
+        </a>
+
+
+        <a
+            href="<?= BASE_URL ?>/categories/maquillage.php"
+            class="category-card"
+        >
+
+            <img
+                src="<?= BASE_URL ?>/assets/images/Section-maquillage.png"
+                alt="Maquillage"
+            >
+
+            <span>
+                Maquillage
+            </span>
+
+        </a>
+
+
+        <a
+            href="<?= BASE_URL ?>/categories/corps.php"
+            class="category-card"
+        >
+
+            <img
+                src="<?= BASE_URL ?>/assets/images/Section-corp.png"
+                alt="Corps"
+            >
+
+            <span>
+                Corps
+            </span>
 
         </a>
 
@@ -309,62 +435,85 @@ include 'includes/header.php';
 </section>
 
 
-<!-- =========================================================
-     PRODUITS POPULAIRES
-========================================================= -->
+<!-- PRODUITS POPULAIRES -->
 
 <section class="popular-products">
 
-    <h2>Produits Populaires</h2>
+    <h2>
+        Produits Populaires
+    </h2>
 
 
     <?php if (!empty($resultPopulaires)): ?>
 
         <section class="modern-products-grid">
 
-            <?php foreach ($resultPopulaires as $produit): ?>
+            <?php foreach (
+                $resultPopulaires
+                as $produit
+            ): ?>
 
                 <?php
 
-                $promo = (
-                    !empty($produit['ancien_prix']) &&
-                    $produit['ancien_prix'] > $produit['prix']
-                );
+                $promo =
+                    (
+                        !empty(
+                            $produit['ancien_prix']
+                        )
+                        &&
+                        $produit['ancien_prix']
+                            > $produit['prix']
+                    );
+
 
                 $rupture =
-                    ((int) $produit['stock'] <= 0);
+                    (
+                        (int)
+                        $produit['stock']
+                        <= 0
+                    );
 
                 ?>
 
 
-                <article class="modern-product-card">
+                <article
+                    class="modern-product-card"
+                >
 
-
-                    <!-- IMAGE -->
-
-                    <div class="modern-product-image">
-
+                    <div
+                        class="modern-product-image"
+                    >
 
                         <?php if ($promo): ?>
 
-                            <span class="modern-product-badge promo">
+                            <span
+                                class="modern-product-badge promo"
+                            >
                                 PROMO
                             </span>
 
                         <?php endif; ?>
 
 
-                        <img src="assets/images/<?= htmlspecialchars($produit['image']) ?>"
-                            alt="<?= htmlspecialchars($produit['nom']) ?>">
+                        <img
+                            src="<?= BASE_URL ?>/assets/images/<?= htmlspecialchars($produit['image']) ?>"
+                            alt="<?= htmlspecialchars($produit['nom']) ?>"
+                        >
 
 
-                        <div class="modern-product-overlay">
+                        <div
+                            class="modern-product-overlay"
+                        >
 
-                            <a href="produit.php?id=<?= $produit['id'] ?>">
+                            <a
+                                href="<?= BASE_URL ?>/produit.php?id=<?= $produit['id'] ?>"
+                            >
 
                                 Voir le produit
 
-                                <span>→</span>
+                                <span>
+                                    →
+                                </span>
 
                             </a>
 
@@ -373,24 +522,28 @@ include 'includes/header.php';
                     </div>
 
 
-                    <!-- INFORMATIONS -->
+                    <div
+                        class="modern-product-info"
+                    >
 
-                    <div class="modern-product-info">
+                        <h3
+                            class="modern-product-name"
+                        >
 
-
-                        <h3 class="modern-product-name">
-
-                            <?= htmlspecialchars($produit['nom']) ?>
+                            <?= htmlspecialchars(
+                                $produit['nom']
+                            ) ?>
 
                         </h3>
 
 
-                        <!-- PRIX -->
+                        <div
+                            class="modern-product-price"
+                        >
 
-                        <div class="modern-product-price">
-
-
-                            <span class="modern-current-price">
+                            <span
+                                class="modern-current-price"
+                            >
 
                                 <?= number_format(
                                     $produit['prix'],
@@ -399,14 +552,18 @@ include 'includes/header.php';
                                     ' '
                                 ) ?>
 
-                                <small>FCFA</small>
+                                <small>
+                                    FCFA
+                                </small>
 
                             </span>
 
 
                             <?php if ($promo): ?>
 
-                                <span class="modern-old-price">
+                                <span
+                                    class="modern-old-price"
+                                >
 
                                     <?= number_format(
                                         $produit['ancien_prix'],
@@ -421,15 +578,14 @@ include 'includes/header.php';
 
                             <?php endif; ?>
 
-
                         </div>
 
 
-                        <!-- STOCK -->
-
                         <?php if ($rupture): ?>
 
-                            <p class="modern-stock unavailable">
+                            <p
+                                class="modern-stock unavailable"
+                            >
 
                                 <span></span>
 
@@ -439,7 +595,9 @@ include 'includes/header.php';
 
                         <?php else: ?>
 
-                            <p class="modern-stock available">
+                            <p
+                                class="modern-stock available"
+                            >
 
                                 <span></span>
 
@@ -450,29 +608,50 @@ include 'includes/header.php';
                         <?php endif; ?>
 
 
-                        <!-- BOUTONS -->
+                        <div
+                            class="modern-product-actions"
+                        >
 
-                        <div class="modern-product-actions">
+                            <a
+                                href="<?= BASE_URL ?>/produit.php?id=<?= $produit['id'] ?>"
+                                class="modern-product-button"
+                            >
 
+                                <span>
+                                    Découvrir
+                                </span>
 
-                            <a href="produit.php?id=<?= $produit['id'] ?>" class="modern-product-button">
-
-                                <span>Découvrir</span>
-
-                                <strong>→</strong>
+                                <strong>
+                                    →
+                                </strong>
 
                             </a>
 
 
                             <?php if (!$rupture): ?>
 
-                                <form action="index.php" method="POST" class="modern-add-cart-form">
+                                <form
+                                    action="<?= BASE_URL ?>/index.php"
+                                    method="POST"
+                                    class="modern-add-cart-form"
+                                >
 
-                                    <input type="hidden" name="produit_id" value="<?= $produit['id'] ?>">
+                                    <input
+                                        type="hidden"
+                                        name="produit_id"
+                                        value="<?= $produit['id'] ?>"
+                                    >
 
-                                    <input type="hidden" name="quantite" value="1">
+                                    <input
+                                        type="hidden"
+                                        name="quantite"
+                                        value="1"
+                                    >
 
-                                    <button type="submit" class="modern-add-cart-button">
+                                    <button
+                                        type="submit"
+                                        class="modern-add-cart-button"
+                                    >
                                         Ajouter au panier
                                     </button>
 
@@ -480,15 +659,17 @@ include 'includes/header.php';
 
                             <?php else: ?>
 
-                                <button type="button" class="modern-add-cart-button disabled" disabled>
+                                <button
+                                    type="button"
+                                    class="modern-add-cart-button disabled"
+                                    disabled
+                                >
                                     Rupture
                                 </button>
 
                             <?php endif; ?>
 
-
                         </div>
-
 
                     </div>
 
@@ -497,7 +678,6 @@ include 'includes/header.php';
             <?php endforeach; ?>
 
         </section>
-
 
     <?php else: ?>
 
@@ -510,62 +690,88 @@ include 'includes/header.php';
 </section>
 
 
-<!-- =========================================================
-     NOUVEAUTÉS
-========================================================= -->
+<!-- NOUVEAUTÉS -->
 
-<section class="new-products">
+<section
+    class="new-products"
+    id="nouveautes"
+>
 
-    <h2>Nouveautés</h2>
+    <h2>
+        Nouveautés
+    </h2>
 
 
     <?php if (!empty($resultNouveautes)): ?>
 
         <section class="modern-products-grid">
 
-            <?php foreach ($resultNouveautes as $produit): ?>
+            <?php foreach (
+                $resultNouveautes
+                as $produit
+            ): ?>
 
                 <?php
 
-                $promo = (
-                    !empty($produit['ancien_prix']) &&
-                    $produit['ancien_prix'] > $produit['prix']
-                );
+                $promo =
+                    (
+                        !empty(
+                            $produit['ancien_prix']
+                        )
+                        &&
+                        $produit['ancien_prix']
+                            > $produit['prix']
+                    );
+
 
                 $rupture =
-                    ((int) $produit['stock'] <= 0);
+                    (
+                        (int)
+                        $produit['stock']
+                        <= 0
+                    );
 
                 ?>
 
 
-                <article class="modern-product-card">
+                <article
+                    class="modern-product-card"
+                >
 
-
-                    <!-- IMAGE -->
-
-                    <div class="modern-product-image">
-
+                    <div
+                        class="modern-product-image"
+                    >
 
                         <?php if ($promo): ?>
 
-                            <span class="modern-product-badge promo">
+                            <span
+                                class="modern-product-badge promo"
+                            >
                                 PROMO
                             </span>
 
                         <?php endif; ?>
 
 
-                        <img src="assets/images/<?= htmlspecialchars($produit['image']) ?>"
-                            alt="<?= htmlspecialchars($produit['nom']) ?>">
+                        <img
+                            src="<?= BASE_URL ?>/assets/images/<?= htmlspecialchars($produit['image']) ?>"
+                            alt="<?= htmlspecialchars($produit['nom']) ?>"
+                        >
 
 
-                        <div class="modern-product-overlay">
+                        <div
+                            class="modern-product-overlay"
+                        >
 
-                            <a href="produit.php?id=<?= $produit['id'] ?>">
+                            <a
+                                href="<?= BASE_URL ?>/produit.php?id=<?= $produit['id'] ?>"
+                            >
 
                                 Voir le produit
 
-                                <span>→</span>
+                                <span>
+                                    →
+                                </span>
 
                             </a>
 
@@ -574,24 +780,28 @@ include 'includes/header.php';
                     </div>
 
 
-                    <!-- INFORMATIONS -->
+                    <div
+                        class="modern-product-info"
+                    >
 
-                    <div class="modern-product-info">
+                        <h3
+                            class="modern-product-name"
+                        >
 
-
-                        <h3 class="modern-product-name">
-
-                            <?= htmlspecialchars($produit['nom']) ?>
+                            <?= htmlspecialchars(
+                                $produit['nom']
+                            ) ?>
 
                         </h3>
 
 
-                        <!-- PRIX -->
+                        <div
+                            class="modern-product-price"
+                        >
 
-                        <div class="modern-product-price">
-
-
-                            <span class="modern-current-price">
+                            <span
+                                class="modern-current-price"
+                            >
 
                                 <?= number_format(
                                     $produit['prix'],
@@ -600,14 +810,18 @@ include 'includes/header.php';
                                     ' '
                                 ) ?>
 
-                                <small>FCFA</small>
+                                <small>
+                                    FCFA
+                                </small>
 
                             </span>
 
 
                             <?php if ($promo): ?>
 
-                                <span class="modern-old-price">
+                                <span
+                                    class="modern-old-price"
+                                >
 
                                     <?= number_format(
                                         $produit['ancien_prix'],
@@ -622,15 +836,14 @@ include 'includes/header.php';
 
                             <?php endif; ?>
 
-
                         </div>
 
 
-                        <!-- STOCK -->
-
                         <?php if ($rupture): ?>
 
-                            <p class="modern-stock unavailable">
+                            <p
+                                class="modern-stock unavailable"
+                            >
 
                                 <span></span>
 
@@ -640,7 +853,9 @@ include 'includes/header.php';
 
                         <?php else: ?>
 
-                            <p class="modern-stock available">
+                            <p
+                                class="modern-stock available"
+                            >
 
                                 <span></span>
 
@@ -651,29 +866,50 @@ include 'includes/header.php';
                         <?php endif; ?>
 
 
-                        <!-- BOUTONS -->
+                        <div
+                            class="modern-product-actions"
+                        >
 
-                        <div class="modern-product-actions">
+                            <a
+                                href="<?= BASE_URL ?>/produit.php?id=<?= $produit['id'] ?>"
+                                class="modern-product-button"
+                            >
 
+                                <span>
+                                    Découvrir
+                                </span>
 
-                            <a href="produit.php?id=<?= $produit['id'] ?>" class="modern-product-button">
-
-                                <span>Découvrir</span>
-
-                                <strong>→</strong>
+                                <strong>
+                                    →
+                                </strong>
 
                             </a>
 
 
                             <?php if (!$rupture): ?>
 
-                                <form action="index.php" method="POST" class="modern-add-cart-form">
+                                <form
+                                    action="<?= BASE_URL ?>/index.php"
+                                    method="POST"
+                                    class="modern-add-cart-form"
+                                >
 
-                                    <input type="hidden" name="produit_id" value="<?= $produit['id'] ?>">
+                                    <input
+                                        type="hidden"
+                                        name="produit_id"
+                                        value="<?= $produit['id'] ?>"
+                                    >
 
-                                    <input type="hidden" name="quantite" value="1">
+                                    <input
+                                        type="hidden"
+                                        name="quantite"
+                                        value="1"
+                                    >
 
-                                    <button type="submit" class="modern-add-cart-button">
+                                    <button
+                                        type="submit"
+                                        class="modern-add-cart-button"
+                                    >
                                         Ajouter au panier
                                     </button>
 
@@ -681,15 +917,17 @@ include 'includes/header.php';
 
                             <?php else: ?>
 
-                                <button type="button" class="modern-add-cart-button disabled" disabled>
+                                <button
+                                    type="button"
+                                    class="modern-add-cart-button disabled"
+                                    disabled
+                                >
                                     Rupture
                                 </button>
 
                             <?php endif; ?>
 
-
                         </div>
-
 
                     </div>
 
@@ -698,7 +936,6 @@ include 'includes/header.php';
             <?php endforeach; ?>
 
         </section>
-
 
     <?php else: ?>
 
@@ -711,17 +948,16 @@ include 'includes/header.php';
 </section>
 
 
-<!-- =========================================================
-     POURQUOI CHOISIR GLOWCARE ?
-========================================================= -->
+<!-- POURQUOI CHOISIR GLOWCARE -->
 
 <section class="why-us">
 
-    <h2>Pourquoi choisir GlowCare ?</h2>
+    <h2>
+        Pourquoi choisir GlowCare ?
+    </h2>
 
 
     <div class="why-grid">
-
 
         <div class="why-card">
 
@@ -782,26 +1018,20 @@ include 'includes/header.php';
 
         </div>
 
-
     </div>
 
 </section>
 
 
-<!-- =========================================================
-     NEWSLETTER
-========================================================= -->
+<!-- NEWSLETTER -->
 
 <section class="newsletter">
 
-
     <div class="newsletter-content">
-
 
         <h2>
             Restez informé(e) de nos nouveautés
         </h2>
-
 
         <p>
             Recevez nos offres exclusives, promotions et conseils beauté
@@ -809,9 +1039,18 @@ include 'includes/header.php';
         </p>
 
 
-        <form class="newsletter-form" method="post" action="">
+        <form
+            class="newsletter-form"
+            method="post"
+            action="<?= BASE_URL ?>/index.php"
+        >
 
-            <input type="email" name="newsletter_email" placeholder="Votre adresse email" required>
+            <input
+                type="email"
+                name="newsletter_email"
+                placeholder="Votre adresse email"
+                required
+            >
 
             <button type="submit">
                 S'abonner
@@ -822,22 +1061,21 @@ include 'includes/header.php';
 
         <?php if (!empty($messageNewsletter)): ?>
 
-            <p class="newsletter-message <?= htmlspecialchars($typeNewsletter) ?>">
+            <p
+                class="newsletter-message <?= htmlspecialchars($typeNewsletter) ?>"
+            >
 
-                <?= htmlspecialchars($messageNewsletter) ?>
+                <?= htmlspecialchars(
+                    $messageNewsletter
+                ) ?>
 
             </p>
 
         <?php endif; ?>
-
 
     </div>
 
 </section>
 
 
-<!-- =========================================================
-     FOOTER
-========================================================= -->
-
-<?php include 'includes/footer.php'; ?>
+<?php include __DIR__ . '/includes/footer.php'; ?>

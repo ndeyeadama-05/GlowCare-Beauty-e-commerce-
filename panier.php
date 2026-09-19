@@ -1,112 +1,181 @@
 <?php
 
-session_start();
-
-require 'config/database.php';
-
-$isAjaxRequest = isset($_SERVER['HTTP_X_REQUESTED_WITH'])
-    && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest';
+require_once __DIR__ . '/config/env.php';
+require_once __DIR__ . '/config/database.php';
 
 
-/* ==============================
+/* =========================================================
+   SESSION
+========================================================= */
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
+
+/* =========================================================
+   AJAX
+========================================================= */
+
+$isAjaxRequest =
+    isset($_SERVER['HTTP_X_REQUESTED_WITH'])
+    &&
+    strtolower($_SERVER['HTTP_X_REQUESTED_WITH'])
+        === 'xmlhttprequest';
+
+
+/* =========================================================
    INITIALISER LE PANIER
-============================== */
+========================================================= */
 
 if (!isset($_SESSION['panier'])) {
     $_SESSION['panier'] = [];
 }
 
 
-/* ==============================
-   MODIFIER OU SUPPRIMER
-============================== */
+/* =========================================================
+   MODIFIER / SUPPRIMER
+========================================================= */
 
 if (isset($_POST['action'])) {
 
-    $action = $_POST['action'];
+    $action =
+        $_POST['action'];
 
-    /* -------- MODIFIER QUANTITÉ -------- */
+
+    /* MODIFIER */
 
     if ($action === 'modifier') {
 
-        $produit_id = (int) ($_POST['produit_id'] ?? 0);
-        $quantite = (int) ($_POST['quantite'] ?? 1);
+        $produit_id =
+            (int) ($_POST['produit_id'] ?? 0);
+
+        $quantite =
+            (int) ($_POST['quantite'] ?? 1);
+
 
         if ($quantite < 1) {
             $quantite = 1;
         }
 
-        if (isset($_SESSION['panier'][$produit_id])) {
 
-            $_SESSION['panier'][$produit_id] = $quantite;
+        if (
+            isset(
+                $_SESSION['panier'][$produit_id]
+            )
+        ) {
 
+            $_SESSION['panier'][$produit_id] =
+                $quantite;
         }
     }
 
 
-    /* -------- SUPPRIMER -------- */
+    /* SUPPRIMER */
 
     if ($action === 'supprimer') {
 
-        $produit_id = (int) ($_POST['produit_id'] ?? 0);
+        $produit_id =
+            (int) ($_POST['produit_id'] ?? 0);
 
-        if (isset($_SESSION['panier'][$produit_id])) {
 
-            unset($_SESSION['panier'][$produit_id]);
+        if (
+            isset(
+                $_SESSION['panier'][$produit_id]
+            )
+        ) {
 
+            unset(
+                $_SESSION['panier'][$produit_id]
+            );
         }
     }
 
+
+    /* AJAX */
+
     if ($isAjaxRequest) {
-        header('Content-Type: application/json; charset=utf-8');
+
+        header(
+            'Content-Type: application/json; charset=utf-8'
+        );
+
+
         echo json_encode([
             'success' => true,
-            'cartCount' => array_sum($_SESSION['panier'])
+            'cartCount' =>
+                array_sum(
+                    $_SESSION['panier']
+                )
         ]);
+
+
         exit;
     }
 
-    header("Location: panier.php");
+
+    header(
+        'Location: '
+        . BASE_URL
+        . '/panier.php'
+    );
+
     exit;
 }
 
 
-/* ==============================
+/* =========================================================
    AJOUTER AU PANIER
-============================== */
+========================================================= */
 
-if (isset($_POST['produit_id']) && !isset($_POST['action'])) {
+if (
+    isset($_POST['produit_id'])
+    &&
+    !isset($_POST['action'])
+) {
 
-    $produit_id = (int) ($_POST['produit_id'] ?? 0);
-    $quantite = (int) ($_POST['quantite'] ?? 1);
+    $produit_id =
+        (int) ($_POST['produit_id'] ?? 0);
+
+    $quantite =
+        (int) ($_POST['quantite'] ?? 1);
+
 
     if ($quantite < 1) {
         $quantite = 1;
     }
 
 
-    /* Vérifier que le produit existe */
+    $stmt =
+        $pdo->prepare("
+            SELECT *
+            FROM produits
+            WHERE id = ?
+        ");
 
-    $stmt = $pdo->prepare("
-        SELECT *
-        FROM produits
-        WHERE id = ?
-    ");
 
-    $stmt->execute([$produit_id]);
+    $stmt->execute([
+        $produit_id
+    ]);
 
-    $produit = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    $produit =
+        $stmt->fetch();
 
 
     if ($produit) {
 
-        $stock = (int) $produit['stock'];
+        $stock =
+            (int) $produit['stock'];
 
-        $quantite_actuelle =
-            $_SESSION['panier'][$produit_id] ?? 0;
 
-        $nouvelle_quantite =
-            $quantite_actuelle + $quantite;
+        $quantiteActuelle =
+            $_SESSION['panier'][$produit_id]
+            ?? 0;
+
+
+        $nouvelleQuantite =
+            $quantiteActuelle + $quantite;
 
 
         if ($stock <= 0) {
@@ -114,7 +183,9 @@ if (isset($_POST['produit_id']) && !isset($_POST['action'])) {
             $_SESSION['message_panier'] =
                 "Ce produit est en rupture de stock.";
 
-        } elseif ($nouvelle_quantite > $stock) {
+        } elseif (
+            $nouvelleQuantite > $stock
+        ) {
 
             $_SESSION['message_panier'] =
                 "Stock insuffisant. Il reste seulement "
@@ -124,48 +195,146 @@ if (isset($_POST['produit_id']) && !isset($_POST['action'])) {
         } else {
 
             $_SESSION['panier'][$produit_id] =
-                $nouvelle_quantite;
+                $nouvelleQuantite;
 
             $_SESSION['message_panier'] =
                 "Produit ajouté au panier.";
-
         }
 
+    } else {
+
+        $_SESSION['message_panier'] =
+            "Produit introuvable.";
     }
 
 
-    /* ==============================
-       RETOUR À LA PAGE PRÉCÉDENTE
-    ============================== */
+    /* AJAX */
 
     if ($isAjaxRequest) {
-        $messagePanierAjax = $_SESSION['message_panier'] ?? '';
-        unset($_SESSION['message_panier']);
 
-        header('Content-Type: application/json; charset=utf-8');
+        $messagePanierAjax =
+            $_SESSION['message_panier']
+            ?? '';
+
+        unset(
+            $_SESSION['message_panier']
+        );
+
+
+        header(
+            'Content-Type: application/json; charset=utf-8'
+        );
+
+
         echo json_encode([
             'success' => true,
             'message' => $messagePanierAjax,
-            'cartCount' => array_sum($_SESSION['panier'])
+            'cartCount' =>
+                array_sum(
+                    $_SESSION['panier']
+                )
         ]);
+
+
         exit;
     }
 
-    $retour = $_POST['retour'] ?? 'panier.php';
 
-    if (strpos($retour, '/') === 0) {
-        header("Location: " . $retour);
+    /* =====================================================
+       RETOUR
+    ====================================================== */
+
+    $retour =
+        $_POST['retour']
+        ?? '';
+
+
+    /*
+     * On accepte uniquement les chemins internes.
+     */
+
+    if (
+        $retour === ''
+        ||
+        strpos($retour, 'http://') === 0
+        ||
+        strpos($retour, 'https://') === 0
+    ) {
+
+        $retour =
+            BASE_URL . '/panier.php';
+
     } else {
-        header("Location: /" . ltrim($retour, '/'));
+
+        $retourPath =
+            parse_url(
+                $retour,
+                PHP_URL_PATH
+            );
+
+
+        if (!$retourPath) {
+
+            $retourPath =
+                '/panier.php';
+        }
+
+
+        /*
+         * Si le chemin contient déjà BASE_URL,
+         * on ne l'ajoute pas une deuxième fois.
+         */
+
+        if (
+            BASE_URL !== ''
+            &&
+            strpos(
+                $retourPath,
+                BASE_URL
+            ) === 0
+        ) {
+
+            $destination =
+                $retourPath;
+
+        } else {
+
+            $destination =
+                BASE_URL
+                . '/'
+                . ltrim(
+                    $retourPath,
+                    '/'
+                );
+        }
+
+
+        $query =
+            parse_url(
+                $retour,
+                PHP_URL_QUERY
+            );
+
+
+        if ($query) {
+
+            $destination .=
+                '?' . $query;
+        }
     }
+
+
+    header(
+        'Location: ' . $destination
+    );
 
     exit;
 }
 
 
-/* ==============================
+/* =========================================================
    RÉCUPÉRER LES PRODUITS
-============================== */
+========================================================= */
 
 $produits_panier = [];
 
@@ -174,54 +343,104 @@ $total_panier = 0;
 
 if (!empty($_SESSION['panier'])) {
 
-    $ids = array_keys($_SESSION['panier']);
+    $ids =
+        array_keys(
+            $_SESSION['panier']
+        );
 
-    $placeholders = implode(
-        ',',
-        array_fill(0, count($ids), '?')
-    );
 
-    $stmt = $pdo->prepare("
-        SELECT *
-        FROM produits
-        WHERE id IN ($placeholders)
-    ");
+    $placeholders =
+        implode(
+            ',',
+            array_fill(
+                0,
+                count($ids),
+                '?'
+            )
+        );
+
+
+    $stmt =
+        $pdo->prepare("
+            SELECT *
+            FROM produits
+            WHERE id IN ($placeholders)
+        ");
+
 
     $stmt->execute($ids);
 
-    $produits_panier = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    $produits_panier =
+        $stmt->fetchAll();
 }
 
 
-include 'includes/header.php';
+/* =========================================================
+   HEADER
+========================================================= */
+
+include __DIR__ . '/includes/header.php';
 
 ?>
-
-<link rel="stylesheet" href="/assets/css/style.css">
 
 
 <section class="cart-page">
 
-    <h1>Mon Panier</h1>
 
-    <?php if (!empty($_SESSION['message_panier'])): ?>
+    <h1>
+        Mon Panier
+    </h1>
+
+
+    <?php if (
+        !empty(
+            $_SESSION['message_panier']
+        )
+    ): ?>
+
         <div class="cart-success-message">
-            ✓ <?= htmlspecialchars($_SESSION['message_panier']); ?>
+
+            ✓
+
+            <?= htmlspecialchars(
+                $_SESSION['message_panier']
+            ) ?>
+
         </div>
-        <?php unset($_SESSION['message_panier']); ?>
+
+
+        <?php
+
+        unset(
+            $_SESSION['message_panier']
+        );
+
+        ?>
+
     <?php endif; ?>
 
-    <?php if (empty($produits_panier)): ?>
+
+    <?php if (
+        empty($produits_panier)
+    ): ?>
+
 
         <div class="empty-cart">
 
-            <h2>Votre panier est vide</h2>
+            <h2>
+                Votre panier est vide
+            </h2>
 
             <p>
                 Vous n'avez encore ajouté aucun produit.
             </p>
 
-            <a href="boutique.php" class="product-btn">
+
+            <a
+                href="<?= BASE_URL ?>/boutique.php"
+                class="product-btn"
+            >
                 Découvrir la boutique
             </a>
 
@@ -237,10 +456,22 @@ include 'includes/header.php';
 
                 <tr>
 
-                    <th>Produit</th>
-                    <th>Prix</th>
-                    <th>Quantité</th>
-                    <th>Total</th>
+                    <th>
+                        Produit
+                    </th>
+
+                    <th>
+                        Prix
+                    </th>
+
+                    <th>
+                        Quantité
+                    </th>
+
+                    <th>
+                        Total
+                    </th>
+
                     <th></th>
 
                 </tr>
@@ -250,31 +481,48 @@ include 'includes/header.php';
 
             <tbody>
 
-                <?php foreach ($produits_panier as $produit): ?>
+
+                <?php foreach (
+                    $produits_panier
+                    as $produit
+                ): ?>
 
                     <?php
 
-                    $id = $produit['id'];
+                    $id =
+                        $produit['id'];
 
-                    $quantite = $_SESSION['panier'][$id];
+
+                    $quantite =
+                        $_SESSION['panier'][$id];
+
 
                     $total_produit =
-                        $produit['prix'] * $quantite;
+                        $produit['prix']
+                        * $quantite;
 
-                    $total_panier += $total_produit;
+
+                    $total_panier +=
+                        $total_produit;
 
                     ?>
 
 
                     <tr>
 
+
                         <td class="product-cell">
 
-                            <img src="assets/images/<?= htmlspecialchars($produit['image']); ?>"
-                                alt="<?= htmlspecialchars($produit['nom']); ?>">
+                            <img
+                                src="<?= BASE_URL ?>/assets/images/<?= htmlspecialchars($produit['image']) ?>"
+                                alt="<?= htmlspecialchars($produit['nom']) ?>"
+                            >
+
 
                             <span>
-                                <?= htmlspecialchars($produit['nom']); ?>
+                                <?= htmlspecialchars(
+                                    $produit['nom']
+                                ) ?>
                             </span>
 
                         </td>
@@ -287,7 +535,7 @@ include 'includes/header.php';
                                 0,
                                 ',',
                                 ' '
-                            ); ?>
+                            ) ?>
 
                             FCFA
 
@@ -296,15 +544,37 @@ include 'includes/header.php';
 
                         <td>
 
-                            <form action="panier.php" method="POST" class="quantity-form">
+                            <form
+                                action="<?= BASE_URL ?>/panier.php"
+                                method="POST"
+                                class="quantity-form"
+                            >
 
-                                <input type="hidden" name="action" value="modifier">
+                                <input
+                                    type="hidden"
+                                    name="action"
+                                    value="modifier"
+                                >
 
-                                <input type="hidden" name="produit_id" value="<?= $id; ?>">
 
-                                <input type="number" name="quantite" value="<?= $quantite; ?>" min="1">
+                                <input
+                                    type="hidden"
+                                    name="produit_id"
+                                    value="<?= $id ?>"
+                                >
 
-                                <button type="submit">
+
+                                <input
+                                    type="number"
+                                    name="quantite"
+                                    value="<?= $quantite ?>"
+                                    min="1"
+                                >
+
+
+                                <button
+                                    type="submit"
+                                >
                                     Modifier
                                 </button>
 
@@ -320,7 +590,7 @@ include 'includes/header.php';
                                 0,
                                 ',',
                                 ' '
-                            ); ?>
+                            ) ?>
 
                             FCFA
 
@@ -329,13 +599,29 @@ include 'includes/header.php';
 
                         <td>
 
-                            <form action="panier.php" method="POST">
+                            <form
+                                action="<?= BASE_URL ?>/panier.php"
+                                method="POST"
+                            >
 
-                                <input type="hidden" name="action" value="supprimer">
+                                <input
+                                    type="hidden"
+                                    name="action"
+                                    value="supprimer"
+                                >
 
-                                <input type="hidden" name="produit_id" value="<?= $id; ?>">
 
-                                <button type="submit" class="remove-btn">
+                                <input
+                                    type="hidden"
+                                    name="produit_id"
+                                    value="<?= $id ?>"
+                                >
+
+
+                                <button
+                                    type="submit"
+                                    class="remove-btn"
+                                >
                                     ✕
                                 </button>
 
@@ -344,7 +630,6 @@ include 'includes/header.php';
                         </td>
 
                     </tr>
-
 
                 <?php endforeach; ?>
 
@@ -364,14 +649,17 @@ include 'includes/header.php';
                     0,
                     ',',
                     ' '
-                ); ?>
+                ) ?>
 
                 FCFA
 
             </h3>
 
 
-            <a href="checkout.php" class="checkout-btn">
+            <a
+                href="<?= BASE_URL ?>/checkout.php"
+                class="checkout-btn"
+            >
                 Passer la commande
             </a>
 
@@ -384,4 +672,4 @@ include 'includes/header.php';
 </section>
 
 
-<?php include 'includes/footer.php'; ?>
+<?php include __DIR__ . '/includes/footer.php'; ?>

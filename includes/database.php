@@ -1,23 +1,22 @@
 <?php
 
 $host = "localhost";
-$dbName = "glowcare";
+$dbname = "glowcare_db";
 $user = "root";
 $password = "";
 
 try {
 
-    $dsn = "mysql:host=$host;dbname=$dbName;charset=utf8mb4";
+    $pdo = new PDO(
+        "mysql:host=$host;dbname=$dbname;charset=utf8",
+        $user,
+        $password
+    );
 
-    $options = [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-    ];
-
-    $connexion = new PDO($dsn, $user, $password, $options);
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
 } catch (PDOException $e) {
 
-    die("Connexion échouée : " . $e->getMessage());
+    die("Erreur de connexion à la base de données : " . $e->getMessage());
 
 }
