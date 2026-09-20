@@ -1,9 +1,10 @@
-```php
+
 <?php
 
 session_start();
 
 require 'config/database.php';
+require_once __DIR__ . '/includes/functions.php';
 
 $id = (int) ($_GET['id'] ?? 0);
 
@@ -44,7 +45,41 @@ $ancienPrix = isset($produit['ancien_prix'])
     : 0;
 
 $stock = (int) $produit['stock'];
+/* =========================================================
+   WHATSAPP — PRODUIT
+========================================================= */
 
+$baseUrl = '';
+
+if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
+    $baseUrl = 'https://';
+} else {
+    $baseUrl = 'http://';
+}
+
+$baseUrl .= $_SERVER['HTTP_HOST'];
+
+$lienProduit = $baseUrl
+    . '/GlowCare-Beauty/produit.php?id='
+    . (int) $produit['id'];
+
+
+/*
+ * Message initial avec quantité = 1
+ */
+
+$messageWhatsApp =
+    "Bonjour GlowCare Beauty 👋\n\n"
+    . "Je souhaite commander le produit suivant :\n\n"
+    . "🛍️ Produit : " . $produit['nom'] . "\n"
+    . "💰 Prix unitaire : " . formatPrix($prix) . "\n"
+    . "📦 Quantité : 1\n"
+    . "💵 Total : " . formatPrix($prix) . "\n\n"
+    . "🔗 Lien du produit :\n"
+    . $lienProduit . "\n\n"
+    . "Merci de me confirmer la disponibilité et les modalités de livraison. 😊";
+
+$lienWhatsApp = whatsappUrl($messageWhatsApp);
 
 /* =========================================================
    PRODUITS SIMILAIRES
@@ -315,12 +350,13 @@ include 'includes/header.php';
 
 
                         <a
-                            href="https://wa.me/22177"
-                            class="whatsapp-btn"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                        >
-                            Commander sur WhatsApp
+                           href="<?= htmlspecialchars($lienWhatsApp) ?>"
+                           id="whatsappProductButton"
+                           class="whatsapp-btn"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                          >
+                              Commander sur WhatsApp
                         </a>
 
                     </div>
@@ -674,11 +710,11 @@ include 'includes/header.php';
 
 
 
-<!-- =========================================================
-     JAVASCRIPT — QUANTITÉ
-========================================================= -->
-
 <script>
+
+/* =========================================================
+   QUANTITÉ — DIMINUER
+========================================================= */
 
 function decreaseQuantity() {
 
@@ -695,13 +731,16 @@ function decreaseQuantity() {
     }
 
     if (value > 1) {
-
         quantity.value = value - 1;
-
     }
 
+    updateWhatsAppLink();
 }
 
+
+/* =========================================================
+   QUANTITÉ — AUGMENTER
+========================================================= */
 
 function increaseQuantity(stock) {
 
@@ -718,13 +757,121 @@ function increaseQuantity(stock) {
     }
 
     if (value < stock) {
-
         quantity.value = value + 1;
-
     }
 
+    updateWhatsAppLink();
 }
 
+
+/* =========================================================
+   WHATSAPP — MESSAGE AUTOMATIQUE
+========================================================= */
+
+function updateWhatsAppLink() {
+
+    const quantityInput =
+        document.getElementById('quantity');
+
+    const whatsappButton =
+        document.getElementById('whatsappProductButton');
+
+    if (!quantityInput || !whatsappButton) {
+        return;
+    }
+
+    let quantity =
+        parseInt(quantityInput.value);
+
+    if (isNaN(quantity) || quantity < 1) {
+        quantity = 1;
+    }
+
+
+    /* =====================================================
+       DONNÉES DU PRODUIT
+    ===================================================== */
+
+    const produit =
+        <?= json_encode($produit['nom'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
+
+    const prix =
+        <?= json_encode($prix) ?>;
+
+    const lienProduit =
+        <?= json_encode($lienProduit, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
+
+
+    /* =====================================================
+       CALCUL DU TOTAL
+    ===================================================== */
+
+    const total = prix * quantity;
+
+
+    /* =====================================================
+       FORMATAGE DES PRIX
+    ===================================================== */
+
+    const prixFormate =
+        new Intl.NumberFormat('fr-FR').format(prix)
+        + ' FCFA';
+
+    const totalFormate =
+        new Intl.NumberFormat('fr-FR').format(total)
+        + ' FCFA';
+
+
+    /* =====================================================
+       MESSAGE WHATSAPP
+    ===================================================== */
+
+    const message =
+        "Bonjour GlowCare Beauty 👋\n\n"
+        + "Je souhaite commander le produit suivant :\n\n"
+        + "🛍️ Produit : " + produit + "\n"
+        + "💰 Prix unitaire : " + prixFormate + "\n"
+        + "📦 Quantité : " + quantity + "\n"
+        + "💵 Total : " + totalFormate + "\n\n"
+        + "🔗 Lien du produit :\n"
+        + lienProduit + "\n\n"
+        + "Merci de me confirmer la disponibilité et les modalités de livraison. 😊";
+
+
+    /* =====================================================
+       NOUVEAU LIEN WHATSAPP
+    ===================================================== */
+
+    const numero = '221783369605';
+
+    whatsappButton.href =
+        'https://wa.me/'
+        + numero
+        + '?text='
+        + encodeURIComponent(message);
+}
+
+
+/* =========================================================
+   QUAND L'UTILISATEUR MODIFIE LA QUANTITÉ MANUELLEMENT
+========================================================= */
+
+document.addEventListener('DOMContentLoaded', function () {
+
+    const quantity =
+        document.getElementById('quantity');
+
+    if (quantity) {
+
+        quantity.addEventListener(
+            'input',
+            updateWhatsAppLink
+        );
+
+        updateWhatsAppLink();
+    }
+
+});
 </script>
 
 
@@ -734,4 +881,4 @@ function increaseQuantity(stock) {
 ========================================================= -->
 
 <?php include 'includes/footer.php'; ?>
-```
+

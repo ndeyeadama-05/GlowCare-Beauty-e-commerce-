@@ -30,7 +30,7 @@ $commandeId = (int)($_GET['commande'] ?? 0);
 
 
 /* =========================================================
-   ETAPE SUCCES
+   ETAPE SUCCES WAVE
 ========================================================= */
 
 if ($etape === 'succes') {
@@ -67,17 +67,22 @@ if ($etape === 'succes') {
         exit;
     }
 
-    /*
-     * Le paiement Wave doit être confirmé en base.
-     * On ne considère PAS le simple retour de Wave
-     * comme une preuve de paiement.
-     */
+
+    /* =====================================================
+       VERIFICATION PAIEMENT
+    ===================================================== */
 
     $paiementConfirme =
         $commande['statut_commande'] === 'Payée'
         &&
-        $commande['statut_paiement'] === 'Payé';
+        $commande['statut_paiement'] === 'Payé'
+        &&
+        $commande['methode'] === 'wave';
 
+
+    /* =====================================================
+       PAIEMENT CONFIRME
+    ===================================================== */
 
     if ($paiementConfirme) {
 
@@ -85,18 +90,38 @@ if ($etape === 'succes') {
         unset($_SESSION['client']);
         unset($_SESSION['paiement']);
         unset($_SESSION['commande_id']);
+        unset($_SESSION['wave_checkout_id']);
+        unset($_SESSION['wave_reference']);
 
         $titreSucces = "Paiement confirmé";
-        $messageSucces = "Votre paiement Wave a été confirmé avec succès.";
+
+        $messageSucces =
+            "Votre paiement Wave a été confirmé avec succès.";
+
         $typeSucces = "wave";
-
-    } else {
-
-        $titreSucces = "Paiement en cours";
-        $messageSucces = "Votre commande a bien été enregistrée. La confirmation du paiement est encore en cours.";
-        $typeSucces = "attente";
     }
 
+
+    /* =====================================================
+       PAIEMENT EN ATTENTE
+    ===================================================== */
+
+    else {
+
+        /*
+         * IMPORTANT :
+         * On ne vide PAS le panier tant que le webhook
+         * n'a pas confirmé le paiement.
+         */
+
+        $titreSucces = "Paiement en cours";
+
+        $messageSucces =
+            "Votre commande a bien été enregistrée. " .
+            "La confirmation du paiement est encore en cours.";
+
+        $typeSucces = "attente";
+    }
 }
 
 
@@ -110,6 +135,7 @@ elseif ($etape === 'livraison') {
         header('Location: index.php');
         exit;
     }
+
 
     $stmt = $pdo->prepare("
         SELECT
@@ -132,27 +158,38 @@ elseif ($etape === 'livraison') {
 
     $commande = $stmt->fetch(PDO::FETCH_ASSOC);
 
+
     if (!$commande) {
         header('Location: index.php');
         exit;
     }
 
-    /*
-     * Vérification supplémentaire :
-     * cette page doit uniquement concerner
-     * le paiement à la livraison.
-     */
+
+    /* =====================================================
+       VERIFICATION MODE DE PAIEMENT
+    ===================================================== */
 
     if ($commande['methode'] !== 'livraison') {
-        header('Location: checkout.php?etape=succes&commande=' . $commandeId);
+
+        header(
+            'Location: checkout.php?etape=succes&commande=' .
+            $commandeId
+        );
+
         exit;
     }
+
+
+    /* =====================================================
+       NETTOYAGE SESSION
+    ===================================================== */
 
     unset($_SESSION['panier']);
     unset($_SESSION['client']);
     unset($_SESSION['paiement']);
     unset($_SESSION['commande_id']);
-
+    unset($_SESSION['wave_checkout_id']);
+    unset($_SESSION['wave_reference']);
 }
 
 
@@ -163,9 +200,10 @@ elseif ($etape === 'livraison') {
 elseif ($etape === 'erreur') {
 
     /*
-     * On ne supprime pas la commande ici.
-     * Elle reste enregistrée en base afin de pouvoir
-     * vérifier ce qui s'est passé.
+     * La commande reste enregistrée en base.
+     *
+     * On ne supprime pas le panier ici afin de permettre
+     * au client de revenir et de réessayer.
      */
 
 }
@@ -179,79 +217,126 @@ elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $action = $_POST['action'] ?? '';
 
+
     if ($action !== 'payer') {
+
         header('Location: checkout.php');
+
         exit;
     }
 
 
     /* =====================================================
-       VERIFICATION DU PANIER
-    ===================================================== */
-
-    if (empty($_SESSION['panier'])) {
-
-        header('Location: panier.php');
-        exit;
-    }
-
-
-    /* =====================================================
-       RECUPERATION DES INFORMATIONS CLIENT
-    ===================================================== */
-
-    $nom = trim($_POST['nom'] ?? '');
-    $telephone = trim($_POST['telephone'] ?? '');
-    $email = trim($_POST['email'] ?? '');
-    $adresse = trim($_POST['adresse'] ?? '');
-    $paiement = trim($_POST['paiement'] ?? '');
-
-
-    /* =====================================================
-       VALIDATION
+       VERIFICATION PANIER
     ===================================================== */
 
     if (
-        $nom === '' ||
-        $telephone === '' ||
-        $email === '' ||
-        $adresse === ''
+        empty($_SESSION['panier'])
+        ||
+        !is_array($_SESSION['panier'])
     ) {
 
-        $messageErreur = "Veuillez remplir tous les champs obligatoires.";
+        header('Location: panier.php');
 
-    }
-
-
-    elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-
-        $messageErreur = "Veuillez entrer une adresse email valide.";
-
-    }
-
-
-    elseif (!in_array($paiement, ['wave', 'livraison'], true)) {
-
-        $messageErreur = "Veuillez choisir un mode de paiement valide.";
-
+        exit;
     }
 
 
     /* =====================================================
-       RECUPERATION DES PRODUITS
+       INFORMATIONS CLIENT
+    ===================================================== */
+
+    $nom = trim($_POST['nom'] ?? '');
+
+    $telephone = trim(
+        $_POST['telephone'] ?? ''
+    );
+
+    $email = trim(
+        $_POST['email'] ?? ''
+    );
+
+    $adresse = trim(
+        $_POST['adresse'] ?? ''
+    );
+
+    $paiement = trim(
+        $_POST['paiement'] ?? ''
+    );
+
+
+    /* =====================================================
+       VALIDATION CLIENT
+    ===================================================== */
+
+    if (
+        $nom === ''
+        ||
+        $telephone === ''
+        ||
+        $email === ''
+        ||
+        $adresse === ''
+    ) {
+
+        $messageErreur =
+            "Veuillez remplir tous les champs obligatoires.";
+    }
+
+
+    elseif (
+        !filter_var(
+            $email,
+            FILTER_VALIDATE_EMAIL
+        )
+    ) {
+
+        $messageErreur =
+            "Veuillez entrer une adresse email valide.";
+    }
+
+
+    elseif (
+        !in_array(
+            $paiement,
+            ['wave', 'livraison'],
+            true
+        )
+    ) {
+
+        $messageErreur =
+            "Veuillez choisir un mode de paiement valide.";
+    }
+
+
+    /* =====================================================
+       RECUPERATION PRODUITS
     ===================================================== */
 
     if ($messageErreur === '') {
 
-        $ids = array_keys($_SESSION['panier']);
+        $ids = array_keys(
+            $_SESSION['panier']
+        );
+
 
         if (empty($ids)) {
 
             header('Location: panier.php');
+
             exit;
         }
 
-        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+
+        $placeholders = implode(
+            ',',
+            array_fill(
+                0,
+                count($ids),
+                '?'
+            )
+        );
+
 
         $stmt = $pdo->prepare("
             SELECT
@@ -264,31 +349,87 @@ elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
             WHERE id IN ($placeholders)
         ");
 
+
         $stmt->execute($ids);
 
-        $produits = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $produits =
+            $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+
+        /* =================================================
+           VERIFICATION PRODUITS EXISTANTS
+        ================================================= */
+
+        $produitsTrouves = [];
+
+        foreach ($produits as $produit) {
+
+            $produitsTrouves[
+                (int)$produit['id']
+            ] = $produit;
+        }
+
+
+        foreach ($ids as $id) {
+
+            $id = (int)$id;
+
+            $quantite =
+                (int)(
+                    $_SESSION['panier'][$id]
+                    ?? 0
+                );
+
+
+            if ($quantite <= 0) {
+                continue;
+            }
+
+
+            if (!isset($produitsTrouves[$id])) {
+
+                $messageErreur =
+                    "Un produit de votre panier n'est plus disponible.";
+
+                break;
+            }
+        }
 
 
         /* =================================================
            VERIFICATION STOCK
         ================================================= */
 
-        foreach ($produits as $produit) {
+        if ($messageErreur === '') {
 
-            $quantite = (int)($_SESSION['panier'][$produit['id']] ?? 0);
+            foreach ($produits as $produit) {
 
-            if ($quantite <= 0) {
-                continue;
-            }
+                $quantite =
+                    (int)(
+                        $_SESSION['panier'][
+                            $produit['id']
+                        ] ?? 0
+                    );
 
-            if ($quantite > (int)$produit['stock']) {
 
-                $messageErreur =
-                    "Le produit « " .
-                    e($produit['nom']) .
-                    " » ne possède pas assez de stock.";
+                if ($quantite <= 0) {
+                    continue;
+                }
 
-                break;
+
+                if (
+                    $quantite >
+                    (int)$produit['stock']
+                ) {
+
+                    $messageErreur =
+                        "Le produit « " .
+                        e($produit['nom']) .
+                        " » ne possède pas assez de stock.";
+
+                    break;
+                }
             }
         }
     }
@@ -302,16 +443,26 @@ elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $total = 0;
 
+
         foreach ($produits as $produit) {
 
-            $quantite = (int)($_SESSION['panier'][$produit['id']] ?? 0);
+            $quantite =
+                (int)(
+                    $_SESSION['panier'][
+                        $produit['id']
+                    ] ?? 0
+                );
 
-            if ($quantite > 0) {
 
-                $total +=
-                    (float)$produit['prix']
-                    * $quantite;
+            if ($quantite <= 0) {
+                continue;
             }
+
+
+            $total +=
+                (float)$produit['prix']
+                *
+                $quantite;
         }
 
 
@@ -349,6 +500,7 @@ elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 VALUES (?, ?, ?, ?)
             ");
 
+
             $stmt->execute([
                 $nom,
                 $telephone,
@@ -356,7 +508,9 @@ elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $adresse
             ]);
 
-            $clientId = (int)$pdo->lastInsertId();
+
+            $clientId =
+                (int)$pdo->lastInsertId();
 
 
             /* =============================================
@@ -374,6 +528,7 @@ elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 VALUES (?, ?, ?, ?)
             ");
 
+
             $stmt->execute([
                 $clientId,
                 $total,
@@ -381,7 +536,9 @@ elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $paiement
             ]);
 
-            $commandeId = (int)$pdo->lastInsertId();
+
+            $commandeId =
+                (int)$pdo->lastInsertId();
 
 
             /* =============================================
@@ -403,11 +560,17 @@ elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
             foreach ($produits as $produit) {
 
                 $quantite =
-                    (int)($_SESSION['panier'][$produit['id']] ?? 0);
+                    (int)(
+                        $_SESSION['panier'][
+                            $produit['id']
+                        ] ?? 0
+                    );
+
 
                 if ($quantite <= 0) {
                     continue;
                 }
+
 
                 $stmtDetail->execute([
                     $commandeId,
@@ -445,6 +608,7 @@ elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 VALUES (?, ?, ?, ?, ?)
             ");
 
+
             $stmt->execute([
                 $commandeId,
                 $total,
@@ -454,29 +618,47 @@ elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ]);
 
 
-            $paiementId = (int)$pdo->lastInsertId();
+            /* =============================================
+               ID PAIEMENT
+            ============================================= */
+
+            $paiementId =
+                (int)$pdo->lastInsertId();
 
 
             /* =============================================
-               VALIDATION TRANSACTION DB
+               VALIDATION TRANSACTION
             ============================================= */
 
             $pdo->commit();
 
 
             /* =============================================
-               SAUVEGARDE SESSION
+               SESSION CLIENT
             ============================================= */
 
             $_SESSION['client'] = [
-                'nom' => $nom,
-                'telephone' => $telephone,
-                'email' => $email,
-                'adresse' => $adresse
+
+                'nom' =>
+                    $nom,
+
+                'telephone' =>
+                    $telephone,
+
+                'email' =>
+                    $email,
+
+                'adresse' =>
+                    $adresse
             ];
 
-            $_SESSION['paiement'] = $paiement;
-            $_SESSION['commande_id'] = $commandeId;
+
+            $_SESSION['paiement'] =
+                $paiement;
+
+
+            $_SESSION['commande_id'] =
+                $commandeId;
 
 
             /* =================================================
@@ -500,12 +682,9 @@ elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if ($paiement === 'wave') {
 
-                /*
-                 * URL de retour après le paiement.
-                 *
-                 * IMPORTANT :
-                 * Wave demande des URLs complètes en HTTPS.
-                 */
+                /* =============================================
+                   URL DE BASE
+                ============================================= */
 
                 $baseUrl = rtrim(
                     $_ENV['APP_URL']
@@ -514,53 +693,80 @@ elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 );
 
 
+                /* =============================================
+                   URL SUCCESS
+                ============================================= */
+
                 $successUrl =
                     $baseUrl .
                     '/checkout.php?etape=succes&commande=' .
                     $commandeId;
 
 
+                /* =============================================
+                   URL ERREUR
+                ============================================= */
+
                 $errorUrl =
                     $baseUrl .
-                    '/checkout-erreur.php?commande=' .
+                    '/checkout.php?etape=erreur&commande=' .
                     $commandeId;
 
 
-                /*
-                 * Création de la session Wave
-                 */
+                /* =============================================
+                   CREATION CHECKOUT WAVE
+                ============================================= */
 
-                $waveResponse = waveCreateCheckout([
-                    'amount' => number_format(
-                        $total,
-                        0,
-                        '.',
-                        ''
-                    ),
-                    'currency' => 'XOF',
-                    'success_url' => $successUrl,
-                    'error_url' => $errorUrl,
-                    'client_reference' => $reference
-                ]);
+                $waveResponse =
+                    waveCreateCheckout([
+
+                        'amount' =>
+                            number_format(
+                                $total,
+                                0,
+                                '.',
+                                ''
+                            ),
+
+                        'currency' =>
+                            'XOF',
+
+                        'success_url' =>
+                            $successUrl,
+
+                        'error_url' =>
+                            $errorUrl,
+
+                        'client_reference' =>
+                            $reference
+                    ]);
 
 
-                /* =========================================
-                   ERREUR API WAVE
-                ========================================= */
+                /* =============================================
+                   VERIFICATION REPONSE WAVE
+                ============================================= */
 
                 if (
-                    !$waveResponse ||
-                    empty($waveResponse['wave_launch_url'])
+                    !$waveResponse
+                    ||
+                    empty(
+                        $waveResponse[
+                            'wave_launch_url'
+                        ]
+                    )
                 ) {
 
-                    /*
-                     * La commande existe toujours en base.
-                     * On indique simplement que la création
-                     * du paiement Wave a échoué.
-                     */
+                    error_log(
+                        'GlowCare Wave Error: ' .
+                        print_r(
+                            $waveResponse,
+                            true
+                        )
+                    );
+
 
                     header(
-                        'Location: checkout-erreur.php?commande=' .
+                        'Location: checkout.php?etape=erreur&commande=' .
                         $commandeId
                     );
 
@@ -568,25 +774,28 @@ elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
 
-                /* =========================================
+                /* =============================================
                    SAUVEGARDE SESSION WAVE
-                ========================================= */
+                ============================================= */
 
                 $_SESSION['wave_checkout_id'] =
-                    $waveResponse['id'] ?? null;
+                    $waveResponse['id']
+                    ?? null;
 
 
                 $_SESSION['wave_reference'] =
                     $reference;
 
 
-                /*
-                 * REDIRECTION VERS WAVE
-                 */
+                /* =============================================
+                   REDIRECTION WAVE
+                ============================================= */
 
                 header(
                     'Location: ' .
-                    $waveResponse['wave_launch_url']
+                    $waveResponse[
+                        'wave_launch_url'
+                    ]
                 );
 
                 exit;
@@ -597,23 +806,26 @@ elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
                SECURITE
             ================================================= */
 
-            header('Location: index.php');
+            header(
+                'Location: index.php'
+            );
+
             exit;
 
 
         } catch (Throwable $e) {
 
-            if ($pdo->inTransaction()) {
+            if (
+                $pdo->inTransaction()
+            ) {
+
                 $pdo->rollBack();
             }
+
 
             $messageErreur =
                 "Une erreur est survenue lors de la création de votre commande.";
 
-            /*
-             * Pour le développement uniquement.
-             * Tu peux supprimer cette ligne en production.
-             */
 
             error_log(
                 'GlowCare Checkout Error: ' .
@@ -629,28 +841,39 @@ elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
 ========================================================= */
 
 if (
-    $etape === 'informations' &&
+    $etape === 'informations'
+    &&
     empty($_SESSION['panier'])
 ) {
 
-    header('Location: panier.php');
+    header(
+        'Location: panier.php'
+    );
+
     exit;
 }
 
 
 /* =========================================================
-   RECUPERATION DES PRODUITS POUR AFFICHAGE
+   PRODUITS DU PANIER
 ========================================================= */
 
 $produitsPanier = [];
+
 $totalPanier = 0;
 
+
 if (
-    $etape === 'informations' &&
+    $etape === 'informations'
+    &&
     !empty($_SESSION['panier'])
 ) {
 
-    $idsPanier = array_keys($_SESSION['panier']);
+    $idsPanier =
+        array_keys(
+            $_SESSION['panier']
+        );
+
 
     if (!empty($idsPanier)) {
 
@@ -664,6 +887,7 @@ if (
                 )
             );
 
+
         $stmt = $pdo->prepare("
             SELECT
                 id,
@@ -674,25 +898,41 @@ if (
             WHERE id IN ($placeholders)
         ");
 
-        $stmt->execute($idsPanier);
+
+        $stmt->execute(
+            $idsPanier
+        );
+
 
         $produitsPanier =
-            $stmt->fetchAll(PDO::FETCH_ASSOC);
+            $stmt->fetchAll(
+                PDO::FETCH_ASSOC
+            );
 
 
-        foreach ($produitsPanier as $produit) {
+        foreach (
+            $produitsPanier
+            as $produit
+        ) {
 
             $quantite =
-                (int)($_SESSION['panier'][$produit['id']] ?? 0);
+                (int)(
+                    $_SESSION['panier'][
+                        $produit['id']
+                    ] ?? 0
+                );
+
 
             $totalPanier +=
                 (float)$produit['prix']
-                * $quantite;
+                *
+                $quantite;
         }
     }
 }
 
 ?>
+
 
 <?php require_once __DIR__ . '/includes/header.php'; ?>
 
@@ -702,6 +942,7 @@ if (
 ========================================================= -->
 
 <div class="checkout-page">
+
 
     <?php if ($etape === 'informations'): ?>
 
@@ -747,7 +988,7 @@ if (
 
 
         <!-- =================================================
-             CONTENU
+             FORMULAIRE
         ================================================= -->
 
         <form
@@ -764,17 +1005,24 @@ if (
 
 
             <!-- =================================================
-                 INFORMATIONS CLIENT
+                 PARTIE PRINCIPALE
             ================================================= -->
 
             <div class="checkout-main">
+
+
+                <!-- =================================================
+                     INFORMATIONS CLIENT
+                ================================================= -->
 
                 <div class="checkout-card">
 
                     <div class="checkout-card-header">
 
                         <div class="checkout-card-icon">
+
                             <i class="fa-solid fa-user"></i>
+
                         </div>
 
                         <div>
@@ -794,6 +1042,9 @@ if (
 
                     <div class="checkout-fields">
 
+
+                        <!-- NOM -->
+
                         <div class="checkout-field">
 
                             <label for="nom">
@@ -806,11 +1057,14 @@ if (
                                 name="nom"
                                 placeholder="Votre nom complet"
                                 value="<?= e($_POST['nom'] ?? '') ?>"
+                                autocomplete="name"
                                 required
                             >
 
                         </div>
 
+
+                        <!-- TELEPHONE -->
 
                         <div class="checkout-field">
 
@@ -824,11 +1078,14 @@ if (
                                 name="telephone"
                                 placeholder="77 000 00 00"
                                 value="<?= e($_POST['telephone'] ?? '') ?>"
+                                autocomplete="tel"
                                 required
                             >
 
                         </div>
 
+
+                        <!-- EMAIL -->
 
                         <div class="checkout-field">
 
@@ -842,11 +1099,14 @@ if (
                                 name="email"
                                 placeholder="exemple@email.com"
                                 value="<?= e($_POST['email'] ?? '') ?>"
+                                autocomplete="email"
                                 required
                             >
 
                         </div>
 
+
+                        <!-- ADRESSE -->
 
                         <div class="checkout-field checkout-field-full">
 
@@ -859,6 +1119,7 @@ if (
                                 name="adresse"
                                 rows="4"
                                 placeholder="Quartier, rue, repère..."
+                                autocomplete="street-address"
                                 required
                             ><?= e($_POST['adresse'] ?? '') ?></textarea>
 
@@ -870,7 +1131,7 @@ if (
 
 
                 <!-- =================================================
-                     PAIEMENT
+                     MODE DE PAIEMENT
                 ================================================= -->
 
                 <div class="checkout-card">
@@ -878,7 +1139,9 @@ if (
                     <div class="checkout-card-header">
 
                         <div class="checkout-card-icon">
+
                             <i class="fa-solid fa-wallet"></i>
+
                         </div>
 
                         <div>
@@ -918,9 +1181,11 @@ if (
                             <div class="payment-option-content">
 
                                 <div class="payment-option-logo wave-logo">
+
                                     <span>
                                         W
                                     </span>
+
                                 </div>
 
                                 <div class="payment-option-text">
@@ -936,7 +1201,9 @@ if (
                                 </div>
 
                                 <div class="payment-option-check">
+
                                     <i class="fa-solid fa-check"></i>
+
                                 </div>
 
                             </div>
@@ -945,7 +1212,7 @@ if (
 
 
                         <!-- =================================================
-                             LIVRAISON
+                             PAIEMENT LIVRAISON
                         ================================================= -->
 
                         <label class="payment-option">
@@ -962,7 +1229,9 @@ if (
                             <div class="payment-option-content">
 
                                 <div class="payment-option-logo delivery-logo">
+
                                     <i class="fa-solid fa-truck"></i>
+
                                 </div>
 
                                 <div class="payment-option-text">
@@ -978,7 +1247,9 @@ if (
                                 </div>
 
                                 <div class="payment-option-check">
+
                                     <i class="fa-solid fa-check"></i>
+
                                 </div>
 
                             </div>
@@ -1015,36 +1286,51 @@ if (
                 >
 
                     <span class="button-wave">
-                        <i class="fa-solid fa-arrow-right"></i>
+
+                        <i class="fa-solid fa-wave-square"></i>
+
                         Payer avec Wave
+
                     </span>
 
+
                     <span class="button-delivery">
+
                         <i class="fa-solid fa-check"></i>
+
                         Confirmer la commande
+
                     </span>
 
                 </button>
 
 
+                <!-- =================================================
+                     RETOUR PANIER
+                ================================================= -->
+
                 <a
                     href="panier.php"
                     class="checkout-back"
                 >
+
                     <i class="fa-solid fa-arrow-left"></i>
+
                     Retour au panier
+
                 </a>
 
             </div>
 
 
             <!-- =================================================
-                 RESUME COMMANDE
+                 RESUME
             ================================================= -->
 
             <aside class="checkout-summary">
 
                 <div class="checkout-card summary-card">
+
 
                     <div class="summary-title">
 
@@ -1053,8 +1339,11 @@ if (
                         </h2>
 
                         <span>
+
                             <?= count($produitsPanier) ?>
+
                             article<?= count($produitsPanier) > 1 ? 's' : '' ?>
+
                         </span>
 
                     </div>
@@ -1062,23 +1351,29 @@ if (
 
                     <div class="summary-products">
 
+
                         <?php foreach ($produitsPanier as $produit): ?>
 
                             <?php
 
                             $quantite =
                                 (int)(
-                                    $_SESSION['panier'][$produit['id']]
-                                    ?? 0
+                                    $_SESSION['panier'][
+                                        $produit['id']
+                                    ] ?? 0
                                 );
+
 
                             $sousTotal =
                                 (float)$produit['prix']
-                                * $quantite;
+                                *
+                                $quantite;
 
                             ?>
 
+
                             <div class="summary-product">
+
 
                                 <div class="summary-product-image">
 
@@ -1087,12 +1382,15 @@ if (
                                         <img
                                             src="assets/images/<?= e($produit['image']) ?>"
                                             alt="<?= e($produit['nom']) ?>"
+                                            loading="lazy"
                                         >
 
                                     <?php else: ?>
 
                                         <div class="summary-product-placeholder">
+
                                             <i class="fa-solid fa-image"></i>
+
                                         </div>
 
                                     <?php endif; ?>
@@ -1107,8 +1405,13 @@ if (
                                     </strong>
 
                                     <span>
-                                        <?= $quantite ?> ×
+
+                                        <?= $quantite ?>
+
+                                        ×
+
                                         <?= formatPrix($produit['prix']) ?>
+
                                     </span>
 
                                 </div>
@@ -1122,10 +1425,15 @@ if (
 
                             </div>
 
+
                         <?php endforeach; ?>
 
                     </div>
 
+
+                    <!-- =================================================
+                         TOTAL
+                    ================================================= -->
 
                     <div class="summary-total">
 
@@ -1139,6 +1447,10 @@ if (
 
                     </div>
 
+
+                    <!-- =================================================
+                         NOTE
+                    ================================================= -->
 
                     <div class="summary-note">
 
@@ -1161,10 +1473,11 @@ if (
 
 
         <!-- =================================================
-             CONFIRMATION LIVRAISON
+             CONFIRMATION PAIEMENT LIVRAISON
         ================================================= -->
 
         <div class="checkout-result">
+
 
             <div class="result-icon delivery-result-icon">
 
@@ -1172,26 +1485,40 @@ if (
 
             </div>
 
+
             <span class="result-eyebrow">
                 COMMANDE CONFIRMÉE
             </span>
+
 
             <h1>
                 Merci pour votre commande !
             </h1>
 
-            <p>
-                Votre commande
-                <strong>#<?= e($commande['id']) ?></strong>
-                a bien été enregistrée.
-            </p>
 
             <p>
+
+                Votre commande
+
+                <strong>
+                    #<?= e($commande['id']) ?>
+                </strong>
+
+                a bien été enregistrée.
+
+            </p>
+
+
+            <p>
+
                 Vous paierez
+
                 <strong>
                     <?= formatPrix($commande['total']) ?>
                 </strong>
+
                 à la livraison.
+
             </p>
 
 
@@ -1210,20 +1537,28 @@ if (
 
             <div class="result-actions">
 
+
                 <a
                     href="index.php"
                     class="result-primary-button"
                 >
+
                     <i class="fa-solid fa-house"></i>
+
                     Retour à l'accueil
+
                 </a>
+
 
                 <a
                     href="boutique.php"
                     class="result-secondary-button"
                 >
+
                     Continuer mes achats
+
                 </a>
+
 
             </div>
 
@@ -1239,7 +1574,13 @@ if (
 
         <div class="checkout-result">
 
+
             <?php if ($paiementConfirme): ?>
+
+
+                <!-- =================================================
+                     PAIEMENT CONFIRME
+                ================================================= -->
 
                 <div class="result-icon success-result-icon">
 
@@ -1247,22 +1588,32 @@ if (
 
                 </div>
 
+
                 <span class="result-eyebrow">
                     PAIEMENT CONFIRMÉ
                 </span>
+
 
                 <h1>
                     Merci pour votre commande !
                 </h1>
 
+
                 <p>
                     Votre paiement Wave a été confirmé.
                 </p>
 
+
                 <p>
+
                     Votre commande
-                    <strong>#<?= e($commande['id']) ?></strong>
+
+                    <strong>
+                        #<?= e($commande['id']) ?>
+                    </strong>
+
                     est maintenant enregistrée.
+
                 </p>
 
 
@@ -1298,25 +1649,38 @@ if (
 
                 <div class="result-actions">
 
+
                     <a
                         href="index.php"
                         class="result-primary-button"
                     >
+
                         <i class="fa-solid fa-house"></i>
+
                         Retour à l'accueil
+
                     </a>
+
 
                     <a
                         href="boutique.php"
                         class="result-secondary-button"
                     >
+
                         Continuer mes achats
+
                     </a>
+
 
                 </div>
 
 
             <?php else: ?>
+
+
+                <!-- =================================================
+                     PAIEMENT EN ATTENTE
+                ================================================= -->
 
                 <div class="result-icon pending-result-icon">
 
@@ -1324,19 +1688,29 @@ if (
 
                 </div>
 
+
                 <span class="result-eyebrow">
                     PAIEMENT EN COURS
                 </span>
+
 
                 <h1>
                     Votre commande est enregistrée
                 </h1>
 
+
                 <p>
+
                     Votre commande
-                    <strong>#<?= e($commande['id']) ?></strong>
+
+                    <strong>
+                        #<?= e($commande['id']) ?>
+                    </strong>
+
                     a bien été créée.
+
                 </p>
+
 
                 <p>
                     Nous attendons encore la confirmation du paiement Wave.
@@ -1358,15 +1732,31 @@ if (
 
                 <div class="result-actions">
 
+
                     <a
                         href="index.php"
                         class="result-primary-button"
                     >
+
                         <i class="fa-solid fa-house"></i>
+
                         Retour à l'accueil
+
                     </a>
 
+
+                    <a
+                        href="boutique.php"
+                        class="result-secondary-button"
+                    >
+
+                        Continuer mes achats
+
+                    </a>
+
+
                 </div>
+
 
             <?php endif; ?>
 
@@ -1377,10 +1767,11 @@ if (
 
 
         <!-- =================================================
-             ERREUR
+             ERREUR PAIEMENT
         ================================================= -->
 
         <div class="checkout-result">
+
 
             <div class="result-icon error-result-icon">
 
@@ -1388,16 +1779,24 @@ if (
 
             </div>
 
+
             <span class="result-eyebrow">
                 PAIEMENT NON FINALISÉ
             </span>
+
 
             <h1>
                 Le paiement n'a pas abouti
             </h1>
 
+
             <p>
-                Votre commande peut avoir été créée, mais le paiement Wave n'a pas pu être finalisé.
+                Votre commande a peut-être été créée, mais le paiement Wave n'a pas pu être finalisé.
+            </p>
+
+
+            <p>
+                Vous pouvez revenir à votre panier et réessayer.
             </p>
 
 
@@ -1420,20 +1819,28 @@ if (
 
             <div class="result-actions">
 
+
                 <a
                     href="panier.php"
                     class="result-primary-button"
                 >
+
                     <i class="fa-solid fa-cart-shopping"></i>
+
                     Retour au panier
+
                 </a>
+
 
                 <a
                     href="index.php"
                     class="result-secondary-button"
                 >
+
                     Retour à l'accueil
+
                 </a>
+
 
             </div>
 
@@ -1764,6 +2171,13 @@ if (
     transform:translateY(-1px);
 }
 
+.button-wave{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+}
+
 .button-delivery{
     display:none;
 }
@@ -1929,7 +2343,7 @@ if (
 
 
 /* =========================================================
-   ERREUR
+   ERREUR FORMULAIRE
 ========================================================= */
 
 .checkout-error{
@@ -2093,7 +2507,6 @@ if (
     .summary-card{
         position:static;
     }
-
 }
 
 
@@ -2161,7 +2574,6 @@ if (
     .checkout-result h1{
         font-size:26px;
     }
-
 }
 
 

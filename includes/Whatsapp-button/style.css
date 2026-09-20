@@ -60,3 +60,75 @@
 .whatsapp-float{
     animation: whatsapp-pulse 2s infinite;
 }
+/* Très grands écrans */
+@media (min-width: 1101px){
+    .whatsapp-float{
+        right: 20px;
+        bottom: -450px;
+    }
+}
+
+/* 1001px à 1100px */
+@media (max-width: 1100px){
+    .whatsapp-float{
+        right: 20px;
+        bottom: -450px;
+    }
+}
+
+/* 729px à 1000px */
+@media (max-width: 1000px){
+    .whatsapp-float{
+        right: 16px;
+        bottom: 16px;
+    }
+}
+
+/* 601px à 728px */
+@media (max-width: 728px){
+    .whatsapp-float{
+        right: 15px;
+        bottom: 15px;
+    }
+
+    .whatsapp-float span{
+        font-size: 11px;
+    }
+}
+
+/* 551px à 600px */
+@media (max-width: 600px){
+    .whatsapp-float{
+        right: 12px;
+        bottom: 12px;
+    }
+}
+
+/* 401px à 550px */
+@media (max-width: 550px){
+    .whatsapp-float{
+        right: 10px;
+        bottom: 10px;
+    }
+
+    .whatsapp-float img{
+        width: 28px;
+        height: 28px;
+    }
+}
+
+/* 400px et moins */
+@media (max-width: 400px){
+    .whatsapp-float{
+       right: 12px;
+        bottom: 12px;
+    }
+
+
+
+    .whatsapp-float img{
+        width: 30px;
+        height: 30px;
+        margin: 0;
+    }
+}

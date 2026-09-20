@@ -35,7 +35,8 @@ function formatPrix($prix)
 
 function whatsappUrl($message)
 {
-    $numero = '221XXXXXXXXX';
+    // Numéro WhatsApp GlowCare Beauty
+    $numero = '221783369605';
 
     return 'https://wa.me/' . $numero
         . '?text=' . urlencode($message);

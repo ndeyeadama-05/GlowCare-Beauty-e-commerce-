@@ -2,14 +2,15 @@
 
 session_start();
 
-require '../config/database.php';
+require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/../config/database.php';
 
-require 'auth.php';
+$pageTitle = 'Ajouter un produit';
 
 
-/* ==============================
+/* =========================================================
    RÉCUPÉRER LES CATÉGORIES
-============================== */
+========================================================= */
 
 $stmt = $pdo->query("
     SELECT *
@@ -20,9 +21,9 @@ $stmt = $pdo->query("
 $categories = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 
-/* ==============================
+/* =========================================================
    VARIABLES
-============================== */
+========================================================= */
 
 $erreurs = [];
 
@@ -36,9 +37,9 @@ $populaire = 0;
 $nouveaute = 0;
 
 
-/* ==============================
+/* =========================================================
    TRAITEMENT DU FORMULAIRE
-============================== */
+========================================================= */
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
@@ -53,40 +54,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $nouveaute = isset($_POST['nouveaute']) ? 1 : 0;
 
 
-    /* ==============================
+    /* =====================================================
        VALIDATION
-    ============================== */
+    ===================================================== */
 
     if ($nom === '') {
-
         $erreurs[] = "Veuillez saisir le nom du produit.";
     }
 
-
     if ($description === '') {
-
         $erreurs[] = "Veuillez saisir une description.";
     }
-
 
     if (
         $categorie_id === '' ||
         !is_numeric($categorie_id)
     ) {
-
         $erreurs[] = "Veuillez choisir une catégorie.";
     }
-
 
     if (
         $prix === '' ||
         !is_numeric($prix) ||
         $prix <= 0
     ) {
-
         $erreurs[] = "Veuillez saisir un prix valide.";
     }
-
 
     if (
         $ancien_prix !== '' &&
@@ -95,26 +88,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $ancien_prix <= 0
         )
     ) {
-
         $erreurs[] = "Veuillez saisir un ancien prix valide.";
     }
 
+    if (
+        $ancien_prix !== '' &&
+        is_numeric($ancien_prix) &&
+        is_numeric($prix) &&
+        $ancien_prix <= $prix
+    ) {
+        $erreurs[] = "L'ancien prix doit être supérieur au prix actuel.";
+    }
 
     if (
         !is_numeric($stock) ||
         $stock < 0
     ) {
-
         $erreurs[] = "Veuillez saisir un stock valide.";
     }
 
 
-    /* ==============================
+    /* =====================================================
        IMAGE
-    ============================== */
+    ===================================================== */
 
     $nom_image = null;
-
 
     if (
         isset($_FILES['image']) &&
@@ -123,7 +121,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($_FILES['image']['error'] !== UPLOAD_ERR_OK) {
 
-            $erreurs[] = "Une erreur est survenue lors de l'envoi de l'image.";
+            $erreurs[] =
+                "Une erreur est survenue lors de l'envoi de l'image.";
 
         } else {
 
@@ -141,11 +140,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'webp'
             ];
 
-
             if (
                 !in_array(
                     $extension,
-                    $extensions_autorisees
+                    $extensions_autorisees,
+                    true
                 )
             ) {
 
@@ -163,89 +162,52 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
 
-    /* ==============================
-       ENREGISTRER LE PRODUIT
-    ============================== */
+    /* =====================================================
+       ENREGISTREMENT
+    ===================================================== */
 
     if (empty($erreurs)) {
 
         try {
 
-            if ($nom_image !== null) {
+            $stmt = $pdo->prepare("
+                INSERT INTO produits
+                (
+                    categorie_id,
+                    nom,
+                    description,
+                    prix,
+                    ancien_prix,
+                    image,
+                    stock,
+                    populaire,
+                    nouveaute
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ");
 
-                $stmt = $pdo->prepare("
-                    INSERT INTO produits
-                    (
-                        categorie_id,
-                        nom,
-                        description,
-                        prix,
-                        ancien_prix,
-                        image,
-                        stock,
-                        populaire,
-                        nouveaute
-                    )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ");
-
-                $stmt->execute([
-                    $categorie_id,
-                    $nom,
-                    $description,
-                    $prix,
-                    $ancien_prix !== ''
-                        ? $ancien_prix
-                        : null,
-                    $nom_image,
-                    $stock,
-                    $populaire,
-                    $nouveaute
-                ]);
-
-            } else {
-
-                $stmt = $pdo->prepare("
-                    INSERT INTO produits
-                    (
-                        categorie_id,
-                        nom,
-                        description,
-                        prix,
-                        ancien_prix,
-                        image,
-                        stock,
-                        populaire,
-                        nouveaute
-                    )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ");
-
-                $stmt->execute([
-                    $categorie_id,
-                    $nom,
-                    $description,
-                    $prix,
-                    $ancien_prix !== ''
-                        ? $ancien_prix
-                        : null,
-                    null,
-                    $stock,
-                    $populaire,
-                    $nouveaute
-                ]);
-            }
+            $stmt->execute([
+                $categorie_id,
+                $nom,
+                $description,
+                $prix,
+                $ancien_prix !== ''
+                    ? $ancien_prix
+                    : null,
+                $nom_image,
+                $stock,
+                $populaire,
+                $nouveaute
+            ]);
 
 
-            /* ==============================
+            /* =================================================
                DÉPLACER L'IMAGE
-            ============================== */
+            ================================================== */
 
             if ($nom_image !== null) {
 
-                $dossier_images =
-                    '../assets/images/';
-
+                $dossier_images = __DIR__ . '/../assets/images/';
 
                 if (!is_dir($dossier_images)) {
 
@@ -256,16 +218,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     );
                 }
 
-
-                move_uploaded_file(
+                $image_deplacee = move_uploaded_file(
                     $_FILES['image']['tmp_name'],
                     $dossier_images . $nom_image
                 );
+
+
+                /*
+                 * Si le déplacement échoue,
+                 * on supprime le produit créé.
+                 */
+
+                if (!$image_deplacee) {
+
+                    $stmtDelete = $pdo->prepare("
+                        DELETE FROM produits
+                        WHERE id = ?
+                    ");
+
+                    $stmtDelete->execute([
+                        $pdo->lastInsertId()
+                    ]);
+
+                    $erreurs[] =
+                        "Le produit n'a pas pu être enregistré car l'image n'a pas pu être déplacée.";
+                }
             }
 
 
-            header("Location: produits.php");
-            exit;
+            if (empty($erreurs)) {
+
+                header("Location: produits.php");
+                exit;
+            }
 
         } catch (PDOException $e) {
 
@@ -290,8 +275,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     >
 
     <title>
-        Ajouter un produit - GlowCare Beauty
+        Ajouter un produit — GlowCare Beauty
     </title>
+
+
+    <!-- FONT AWESOME -->
+
+    <link
+        rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+    >
+
+
+    <!-- ADMIN CSS -->
 
     <link
         rel="stylesheet"
@@ -300,344 +296,507 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 </head>
 
+
 <body>
+
 
 <div class="admin-container">
 
 
-    <!-- SIDEBAR -->
+    <!-- =====================================================
+         SIDEBAR
+    ====================================================== -->
 
-    <aside class="admin-sidebar">
-
-        <h2>
-            GlowCare
-        </h2>
-
-        <p class="admin-subtitle">
-            Administration
-        </p>
-
-        <nav>
-
-            <a href="index.php">
-                🏠 Tableau de bord
-            </a>
-
-            <a href="commandes.php">
-                📦 Commandes
-            </a>
-
-            <a
-                href="produits.php"
-                class="active"
-            >
-                🛍️ Produits
-            </a>
-
-            <a href="../boutique.php">
-                🛒 Voir la boutique
-            </a>
-
-            <a href="logout.php">
-                🚪 Déconnexion
-            </a>
-
-        </nav>
-
-    </aside>
+    <?php require __DIR__ . '/includes/sidebar.php'; ?>
 
 
-    <!-- CONTENU -->
+    <!-- =====================================================
+         CONTENU
+    ====================================================== -->
 
     <main class="admin-main">
 
 
-        <div class="admin-header">
+        <!-- =================================================
+             TOPBAR
+        ================================================== -->
 
-            <div>
-
-                <h1>
-                    Ajouter un produit
-                </h1>
-
-                <p>
-                    Ajouter un nouveau produit à la boutique.
-                </p>
-
-            </div>
+        <?php require __DIR__ . '/includes/topbar.php'; ?>
 
 
-            <a
-                href="produits.php"
-                class="back-button"
-            >
-                ← Retour aux produits
-            </a>
-
-        </div>
+        <div class="admin-content">
 
 
-        <!-- ERREURS -->
+            <!-- =================================================
+                 INTRODUCTION
+            ================================================== -->
 
-        <?php if (!empty($erreurs)): ?>
+            <section class="dashboard-welcome">
 
-            <div class="login-error">
+                <div class="dashboard-welcome-content">
 
-                <?php foreach ($erreurs as $erreur): ?>
+                    <h2>
+                        Ajouter un nouveau produit ✨
+                    </h2>
 
                     <p>
-                        <?= htmlspecialchars($erreur); ?>
+                        Créez une nouvelle fiche produit pour enrichir
+                        la collection GlowCare Beauty et la présenter
+                        directement dans votre boutique.
                     </p>
 
-                <?php endforeach; ?>
-
-            </div>
-
-        <?php endif; ?>
-
-
-        <!-- FORMULAIRE -->
-
-        <div class="admin-section">
-
-            <form
-                action="ajouter-produit.php"
-                method="POST"
-                enctype="multipart/form-data"
-                class="product-form"
-            >
-
-
-                <!-- NOM -->
-
-                <div class="form-group">
-
-                    <label for="nom">
-                        Nom du produit
-                    </label>
-
-                    <input
-                        type="text"
-                        id="nom"
-                        name="nom"
-                        value="<?= htmlspecialchars($nom); ?>"
-                        placeholder="Ex : Sérum Vitamine C"
-                        required
-                    >
-
                 </div>
 
-
-                <!-- DESCRIPTION -->
-
-                <div class="form-group">
-
-                    <label for="description">
-                        Description
-                    </label>
-
-                    <textarea
-                        id="description"
-                        name="description"
-                        rows="6"
-                        placeholder="Description du produit"
-                        required
-                    ><?= htmlspecialchars($description); ?></textarea>
-
-                </div>
+            </section>
 
 
-                <!-- CATÉGORIE -->
+            <!-- =================================================
+                 ERREURS
+            ================================================== -->
 
-                <div class="form-group">
+            <?php if (!empty($erreurs)): ?>
 
-                    <label for="categorie_id">
-                        Catégorie
-                    </label>
+                <div class="admin-alert error">
 
-                    <select
-                        id="categorie_id"
-                        name="categorie_id"
-                        required
-                    >
+                    <i class="fa-solid fa-circle-exclamation"></i>
 
-                        <option value="">
-                            -- Choisir une catégorie --
-                        </option>
+                    <div>
 
-                        <?php foreach ($categories as $categorie): ?>
+                        <?php foreach ($erreurs as $erreur): ?>
 
-                            <option
-                                value="<?= $categorie['id']; ?>"
-                                <?= $categorie_id == $categorie['id']
-                                    ? 'selected'
-                                    : ''; ?>
-                            >
-
-                                <?= htmlspecialchars(
-                                    $categorie['nom']
-                                ); ?>
-
-                            </option>
+                            <div>
+                                <?= htmlspecialchars($erreur) ?>
+                            </div>
 
                         <?php endforeach; ?>
 
-                    </select>
-
-                </div>
-
-
-                <!-- PRIX -->
-
-                <div class="form-row">
-
-                    <div class="form-group">
-
-                        <label for="prix">
-                            Prix
-                        </label>
-
-                        <input
-                            type="number"
-                            id="prix"
-                            name="prix"
-                            value="<?= htmlspecialchars($prix); ?>"
-                            placeholder="5000"
-                            min="0"
-                            step="0.01"
-                            required
-                        >
-
-                    </div>
-
-
-                    <div class="form-group">
-
-                        <label for="ancien_prix">
-                            Ancien prix
-                        </label>
-
-                        <input
-                            type="number"
-                            id="ancien_prix"
-                            name="ancien_prix"
-                            value="<?= htmlspecialchars($ancien_prix); ?>"
-                            placeholder="7000"
-                            min="0"
-                            step="0.01"
-                        >
-
                     </div>
 
                 </div>
 
-
-                <!-- STOCK -->
-
-                <div class="form-group">
-
-                    <label for="stock">
-                        Stock disponible
-                    </label>
-
-                    <input
-                        type="number"
-                        id="stock"
-                        name="stock"
-                        value="<?= htmlspecialchars($stock); ?>"
-                        min="0"
-                        required
-                    >
-
-                </div>
+            <?php endif; ?>
 
 
-                <!-- IMAGE -->
+            <!-- =================================================
+                 FORMULAIRE
+            ================================================== -->
 
-                <div class="form-group">
-
-                    <label for="image">
-                        Image du produit
-                    </label>
-
-                    <input
-                        type="file"
-                        id="image"
-                        name="image"
-                        accept=".jpg,.jpeg,.png,.webp"
-                    >
-
-                    <small>
-                        Formats acceptés : JPG, JPEG, PNG, WEBP
-                    </small>
-
-                </div>
+            <section class="admin-section">
 
 
-                <!-- OPTIONS -->
+                <div class="admin-section-header">
 
-                <div class="product-checkboxes">
+                    <div>
 
-                    <label>
+                        <h2>
+                            Informations du produit
+                        </h2>
 
-                        <input
-                            type="checkbox"
-                            name="populaire"
-                            value="1"
-                            <?= $populaire ? 'checked' : ''; ?>
-                        >
-
-                        Produit populaire
-
-                    </label>
-
-
-                    <label>
-
-                        <input
-                            type="checkbox"
-                            name="nouveaute"
-                            value="1"
-                            <?= $nouveaute ? 'checked' : ''; ?>
-                        >
-
-                        Nouveau produit
-
-                    </label>
-
-                </div>
-
-
-                <!-- BOUTONS -->
-
-                <div class="form-actions">
+                    </div>
 
                     <a
                         href="produits.php"
-                        class="back-button"
+                        class="admin-btn admin-btn-secondary"
                     >
-                        Annuler
+
+                        <i class="fa-solid fa-arrow-left"></i>
+
+                        Retour aux produits
+
                     </a>
-
-
-                    <button
-                        type="submit"
-                        class="admin-button"
-                    >
-                        Ajouter le produit
-                    </button>
 
                 </div>
 
 
-            </form>
+                <div class="admin-section-body">
+
+
+                    <form
+                        action="ajouter-produit.php"
+                        method="POST"
+                        enctype="multipart/form-data"
+                        class="admin-form"
+                    >
+
+
+                        <!-- =================================================
+                             INFORMATIONS PRINCIPALES
+                        ================================================== -->
+
+                        <div class="admin-form-grid">
+
+
+                            <!-- NOM -->
+
+                            <div class="admin-form-group full">
+
+                                <label for="nom">
+
+                                    Nom du produit
+                                    <span style="color:#e85d83;">
+                                        *
+                                    </span>
+
+                                </label>
+
+                                <input
+                                    type="text"
+                                    id="nom"
+                                    name="nom"
+                                    value="<?= htmlspecialchars($nom) ?>"
+                                    placeholder="Ex : Sérum Vitamine C"
+                                    required
+                                >
+
+                            </div>
+
+
+                            <!-- DESCRIPTION -->
+
+                            <div class="admin-form-group full">
+
+                                <label for="description">
+
+                                    Description
+                                    <span style="color:#e85d83;">
+                                        *
+                                    </span>
+
+                                </label>
+
+                                <textarea
+                                    id="description"
+                                    name="description"
+                                    placeholder="Décrivez les bienfaits, l'utilisation et les caractéristiques du produit..."
+                                    required
+                                ><?= htmlspecialchars($description) ?></textarea>
+
+                            </div>
+
+
+                            <!-- CATÉGORIE -->
+
+                            <div class="admin-form-group">
+
+                                <label for="categorie_id">
+
+                                    Catégorie
+                                    <span style="color:#e85d83;">
+                                        *
+                                    </span>
+
+                                </label>
+
+                                <select
+                                    id="categorie_id"
+                                    name="categorie_id"
+                                    required
+                                >
+
+                                    <option value="">
+                                        Choisir une catégorie
+                                    </option>
+
+                                    <?php foreach ($categories as $categorie): ?>
+
+                                        <option
+                                            value="<?= (int) $categorie['id'] ?>"
+                                            <?= (string) $categorie_id ===
+                                                (string) $categorie['id']
+                                                ? 'selected'
+                                                : '' ?>
+                                        >
+
+                                            <?= htmlspecialchars(
+                                                $categorie['nom']
+                                            ) ?>
+
+                                        </option>
+
+                                    <?php endforeach; ?>
+
+                                </select>
+
+                            </div>
+
+
+                            <!-- STOCK -->
+
+                            <div class="admin-form-group">
+
+                                <label for="stock">
+
+                                    Stock disponible
+                                    <span style="color:#e85d83;">
+                                        *
+                                    </span>
+
+                                </label>
+
+                                <input
+                                    type="number"
+                                    id="stock"
+                                    name="stock"
+                                    value="<?= htmlspecialchars($stock) ?>"
+                                    min="0"
+                                    step="1"
+                                    placeholder="0"
+                                    required
+                                >
+
+                            </div>
+
+
+                            <!-- PRIX -->
+
+                            <div class="admin-form-group">
+
+                                <label for="prix">
+
+                                    Prix actuel
+                                    <span style="color:#e85d83;">
+                                        *
+                                    </span>
+
+                                </label>
+
+                                <div style="position:relative;">
+
+                                    <input
+                                        type="number"
+                                        id="prix"
+                                        name="prix"
+                                        value="<?= htmlspecialchars($prix) ?>"
+                                        min="0"
+                                        step="1"
+                                        placeholder="5000"
+                                        required
+                                        style="padding-right:65px;"
+                                    >
+
+                                    <span
+                                        style="
+                                            position:absolute;
+                                            right:14px;
+                                            top:50%;
+                                            transform:translateY(-50%);
+                                            color:#a69aa0;
+                                            font-size:10px;
+                                            font-weight:700;
+                                        "
+                                    >
+                                        FCFA
+                                    </span>
+
+                                </div>
+
+                            </div>
+
+
+                            <!-- ANCIEN PRIX -->
+
+                            <div class="admin-form-group">
+
+                                <label for="ancien_prix">
+                                    Ancien prix
+                                </label>
+
+                                <div style="position:relative;">
+
+                                    <input
+                                        type="number"
+                                        id="ancien_prix"
+                                        name="ancien_prix"
+                                        value="<?= htmlspecialchars($ancien_prix) ?>"
+                                        min="0"
+                                        step="1"
+                                        placeholder="7000"
+                                        style="padding-right:65px;"
+                                    >
+
+                                    <span
+                                        style="
+                                            position:absolute;
+                                            right:14px;
+                                            top:50%;
+                                            transform:translateY(-50%);
+                                            color:#a69aa0;
+                                            font-size:10px;
+                                            font-weight:700;
+                                        "
+                                    >
+                                        FCFA
+                                    </span>
+
+                                </div>
+
+                            </div>
+
+
+                            <!-- IMAGE -->
+
+                            <div class="admin-form-group full">
+
+                                <label for="image">
+
+                                    Image du produit
+
+                                </label>
+
+                                <input
+                                    type="file"
+                                    id="image"
+                                    name="image"
+                                    accept=".jpg,.jpeg,.png,.webp"
+                                >
+
+                                <small
+                                    style="
+                                        color:#81747a;
+                                        font-size:10px;
+                                    "
+                                >
+
+                                    <i class="fa-solid fa-circle-info"></i>
+
+                                    Formats acceptés :
+                                    JPG, JPEG, PNG, WEBP.
+
+                                </small>
+
+                            </div>
+
+
+                        </div>
+
+
+                        <!-- =================================================
+                             OPTIONS DE VISIBILITÉ
+                        ================================================== -->
+
+                        <div
+                            style="
+                                margin-top:25px;
+                                padding-top:22px;
+                                border-top:1px solid #f0e4e8;
+                            "
+                        >
+
+                            <label
+                                style="
+                                    display:block;
+                                    margin-bottom:12px;
+                                    color:#4a2638;
+                                    font-size:12px;
+                                    font-weight:800;
+                                "
+                            >
+                                Mise en avant
+                            </label>
+
+
+                            <div class="admin-checks">
+
+
+                                <!-- POPULAIRE -->
+
+                                <label class="admin-check">
+
+                                    <input
+                                        type="checkbox"
+                                        name="populaire"
+                                        value="1"
+                                        <?= $populaire ? 'checked' : '' ?>
+                                    >
+
+                                    <i class="fa-solid fa-heart"></i>
+
+                                    Produit populaire
+
+                                </label>
+
+
+                                <!-- NOUVEAUTÉ -->
+
+                                <label class="admin-check">
+
+                                    <input
+                                        type="checkbox"
+                                        name="nouveaute"
+                                        value="1"
+                                        <?= $nouveaute ? 'checked' : '' ?>
+                                    >
+
+                                    <i class="fa-solid fa-sparkles"></i>
+
+                                    Nouveau produit
+
+                                </label>
+
+                            </div>
+
+                        </div>
+
+
+                        <!-- =================================================
+                             ACTIONS
+                        ================================================== -->
+
+                        <div class="admin-form-actions">
+
+                            <a
+                                href="produits.php"
+                                class="admin-btn admin-btn-secondary"
+                            >
+
+                                <i class="fa-solid fa-xmark"></i>
+
+                                Annuler
+
+                            </a>
+
+
+                            <button
+                                type="submit"
+                                class="admin-btn admin-btn-primary"
+                            >
+
+                                <i class="fa-solid fa-plus"></i>
+
+                                Ajouter le produit
+
+                            </button>
+
+                        </div>
+
+
+                    </form>
+
+                </div>
+
+            </section>
+
 
         </div>
-
 
     </main>
 
 </div>
+
+
+<!-- =========================================================
+     OVERLAY MOBILE
+========================================================= -->
+
+<div class="admin-overlay"></div>
+
+
+<!-- =========================================================
+     JAVASCRIPT
+========================================================= -->
+
+<script src="admin.js"></script>
+
 
 </body>
 

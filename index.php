@@ -297,22 +297,11 @@ include __DIR__ . '/includes/header.php';
 ?>
 
 
-<!-- HERO -->
-<!--
+
 <section class="hero">
 
     <img
-        src="<?= BASE_URL ?>/assets/images/banner-accueil.webp"
-        alt="GlowCare Beauty"
-        class="hero-image"
-    >
-
-</section>
--->
-<section class="hero">
-
-    <img
-        src="assets/images/banner-accueil.webp"
+        src="assets/images/banner-accueil.png"
         alt="Soins visage GlowCare Beauty"
         class="hero-image"
     >
