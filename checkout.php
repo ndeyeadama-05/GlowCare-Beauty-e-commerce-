@@ -1180,10 +1180,11 @@ if (
 
                             <div class="payment-option-content">
 
-                                <div class="payment-option-logo wave-logo">
+                                <div class="payment-option-logo wave-icone">
 
                                     <span>
-                                        W
+                                       <img src="assets/images/wave-icon.png" alt="Wave" style="width: 42px; height: 42px; border-radius: 12px;">
+                                      
                                     </span>
 
                                 </div>

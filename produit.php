@@ -842,7 +842,7 @@ function updateWhatsAppLink() {
        NOUVEAU LIEN WHATSAPP
     ===================================================== */
 
-    const numero = '221783369605';
+    const numero = '221788729218';
 
     whatsappButton.href =
         'https://wa.me/'

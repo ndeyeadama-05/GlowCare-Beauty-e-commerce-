@@ -5257,286 +5257,193 @@ ol {
     gap: 7px;
 }
 /* =========================================================
-   PRODUITS — FILTRES RECHERCHE + CATÉGORIE
+   FILTRES PRODUITS
 ========================================================= */
 
 .admin-filters{
     display:grid;
-    grid-template-columns:minmax(0,1.6fr) minmax(180px,1fr) auto;
-    align-items:end;
+
+    grid-template-columns:
+        minmax(0,2fr)
+        minmax(220px,1fr)
+        auto;
+
     gap:12px;
+
+    align-items:end;
+
     width:100%;
 }
 
 
-/* ==============================
+/* =========================================================
    GROUPES
-============================== */
+========================================================= */
 
 .admin-form-group{
     min-width:0;
+    width:100%;
 }
 
 .admin-form-group label{
     display:block;
+
     margin-bottom:7px;
+
     color:var(--gc-plum);
+
     font-size:10px;
     font-weight:750;
 }
 
 
-/* ==============================
-   ZONE RECHERCHE
-============================== */
+/* =========================================================
+   BARRE DE RECHERCHE
+========================================================= */
 
-.admin-form-group > div[style*="position:relative"]{
-    position:relative !important;
+.search-wrapper{
+    position:relative;
+
     width:100%;
-    min-width:0;
 }
 
-.admin-form-group > div[style*="position:relative"] input{
+.search-wrapper i{
+    position:absolute;
+
+    left:13px;
+    top:50%;
+
+    transform:translateY(-50%);
+
+    color:#e85d83;
+
+    font-size:12px;
+
+    pointer-events:none;
+}
+
+.search-wrapper input{
     width:100%;
     min-width:0;
-    height:42px;
+
+    height:43px;
+
     box-sizing:border-box;
-    padding:0 10px 0 37px !important;
+
+    padding:0 12px 0 38px;
+
     color:var(--gc-plum);
+
     background:#fff;
+
     border:1px solid #eadce2;
-    border-radius:11px;
+
+    border-radius:12px;
+
     outline:none;
+
     font-family:inherit;
     font-size:10px;
+
     transition:
         border-color .2s ease,
         box-shadow .2s ease,
         background .2s ease;
-     
 }
 
-.admin-form-group > div[style*="position:relative"] input::placeholder{
+.search-wrapper input::placeholder{
     color:#b3a5ab;
 }
 
-.admin-form-group > div[style*="position:relative"] input:focus{
+.search-wrapper input:focus{
     background:#fff;
+
     border-color:#e5a9bb;
-    box-shadow:0 0 0 3px rgba(220,78,118,.08);
+
+    box-shadow:
+        0 0 0 3px rgba(220,78,118,.08);
 }
 
 
-/* ==============================
-   ICÔNE RECHERCHE
-============================== */
-
-.admin-form-group > div[style*="position:relative"] i{
-    left:13px !important;
-    font-size:10px !important;
-}
-
-
-/* ==============================
+/* =========================================================
    SELECT CATÉGORIE
-============================== */
+========================================================= */
 
 .admin-form-group select{
     width:100%;
     min-width:0;
-    height:42px;
+
+    height:43px;
+
     box-sizing:border-box;
+
     padding:0 30px 0 12px;
+
     color:var(--gc-plum);
+
     background:#fff;
+
     border:1px solid #eadce2;
-    border-radius:11px;
+
+    border-radius:12px;
+
     outline:none;
+
     font-family:inherit;
     font-size:10px;
+
     cursor:pointer;
+
     transition:
         border-color .2s ease,
-        box-shadow .2s ease,
-        background .2s ease;
+        box-shadow .2s ease;
 }
 
 .admin-form-group select:focus{
     background:#fff;
+
     border-color:#e5a9bb;
-    box-shadow:0 0 0 3px rgba(220,78,118,.08);
+
+    box-shadow:
+        0 0 0 3px rgba(220,78,118,.08);
 }
 
 
-/* ==============================
+/* =========================================================
    BOUTON FILTRER
-============================== */
+========================================================= */
 
-.admin-filters .admin-btn{
-    height:42px;
-    min-height:42px;
-    padding:0 14px;
+.admin-filter-btn{
+    height:43px;
+    min-height:43px;
+
+    padding:0 16px;
+
     display:inline-flex;
+
     align-items:center;
     justify-content:center;
+
     gap:6px;
-    border-radius:11px;
-    font-size:9px;
+
+    border-radius:12px;
+
+    font-size:10px;
+
     white-space:nowrap;
 }
 
-.admin-filters .admin-btn i{
-    font-size:9px;
+.admin-filter-btn i{
+    font-size:10px;
 }
 
 
 /* =========================================================
-   TABLETTE
+   RÉINITIALISER
 ========================================================= */
 
-@media(max-width:900px){
-
-    .admin-filters{
-        grid-template-columns:minmax(0,1.4fr) minmax(160px,1fr) auto;
-        gap:9px;
-    }
-
-    .admin-form-group label{
-        font-size:9px;
-        margin-bottom:6px;
-    }
-
-    .admin-form-group > div[style*="position:relative"] input,
-    .admin-form-group select{
-        height:40px;
-        font-size:9px;
-    }
-
-    .admin-filters .admin-btn{
-        height:40px;
-        min-height:40px;
-        padding:0 11px;
-        font-size:8px;
-    }
-
-}
-
-
-/* =========================================================
-   PETIT ÉCRAN — IPHONE XS
-========================================================= */
-
-@media(max-width:600px){
-
-    .admin-filters{
-        grid-template-columns:1fr;
-        gap:10px;
-        width:100%;
-    }
-
-    .admin-form-group{
-        width:100%;
-        min-width:0;
-    }
-
-    .admin-form-group label{
-        margin-bottom:5px;
-        font-size:9px;
-    }
-
-    .admin-form-group > div[style*="position:relative"]{
-        width:100%;
-    }
-
-    .admin-form-group > div[style*="position:relative"] input{
-        width:109px;
-        height:19x;
-        padding-left:36px !important;
-        padding-right:10px;
-        font-size:9px;
-        border-radius:10px;
-        margin-top:7px;
-    }
-
-    .admin-form-group > div[style*="position:relative"] i{
-        left:12px !important;
-        font-size:10px !important;
-    }
-
-    .admin-form-group select{
-        width:100%;
-        height:39px;
-        padding-left:10px;
-        padding-right:26px;
-        font-size:9px;
-        border-radius:10px;
-    }
-    #categorie{
-    width:120px;
-    height:39px;
-    margin-left:68px;
-}
-
-    .admin-filters .admin-btn{
-        width:auto;
-        min-width:0;
-        height:35px;
-        min-height:15px;
-        padding:0 11px;
-        justify-self:start;
-        border-radius:9px;
-        font-size:8px;
-    }
-    
-
-    .admin-filters .admin-btn i{
-        font-size:8px;
-    }
-
-}
-
-
-/* =========================================================
-   TRÈS PETIT ÉCRAN
-========================================================= */
-
-@media(max-width:390px){
-
-    .admin-filters{
-        gap:8px;
-    }
-
-    .admin-form-group label{
-        font-size:8px;
-    }
-
-    .admin-form-group > div[style*="position:relative"] input{
-        height:37px;
-        padding-left:34px !important;
-        font-size:8px;
-    }
-
-    .admin-form-group > div[style*="position:relative"] i{
-        left:11px !important;
-        font-size:9px !important;
-    }
-
-    .admin-form-group select{
-        height:37px;
-        font-size:8px;
-    }
-
-    .admin-filters .admin-btn{
-        height:33px;
-        min-height:33px;
-        padding:0 10px;
-        font-size:7px;
-    }
-
-    .admin-filters .admin-btn i{
-        font-size:7px;
-    }
-
+.admin-reset-container{
+    margin-top:13px;
 }
 
 /* =========================================================
@@ -5769,6 +5676,7 @@ ol {
          max-width:100%;
          box-sizing:border-box;
      }
+     
 
 
      /* ==========================================
@@ -5839,6 +5747,7 @@ ol {
          justify-content:center;
          box-sizing:border-box;
      }
+     
 
  }
 

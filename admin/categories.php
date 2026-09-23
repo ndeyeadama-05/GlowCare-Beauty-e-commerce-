@@ -455,119 +455,85 @@ foreach ($categories as $categorie) {
 
             </section>
 
+<!-- =================================================
+     RECHERCHE
+================================================== -->
 
-            <!-- =================================================
-                 RECHERCHE
-            ================================================== -->
+<section class="admin-section">
 
-            <section class="admin-section">
+    <div class="admin-section-header">
 
-                <div class="admin-section-header">
+        <div>
 
-                    <div>
+            <span class="admin-section-kicker">
+                Recherche
+            </span>
 
-                        <h2>
-                            Rechercher une catégorie
-                        </h2>
+            <h2>
+                Rechercher une catégorie
+            </h2>
 
-                        <p>
-                            Retrouvez rapidement une catégorie.
-                        </p>
+            <p>
+                Retrouvez rapidement une catégorie.
+            </p>
 
-                    </div>
+        </div>
 
-                </div>
+        <div class="admin-section-icon">
+            <i class="fa-solid fa-tags"></i>
+        </div>
 
-
-                <div class="admin-section-body">
-
-
-                    <form
-                        method="GET"
-                        action="categories.php"
-                        style="
-                            display:grid;
-                            grid-template-columns:minmax(0,1fr) auto auto;
-                            gap:12px;
-                            align-items:end;
-                        "
-                    >
+    </div>
 
 
-                        <div class="admin-form-group">
+    <div class="admin-section-body">
 
-                            <label for="recherche">
-                                Recherche
-                            </label>
+        <form
+            method="GET"
+            action="categories.php"
+            class="admin-search-form"
+        >
 
-                            <div
-                                style="
-                                    position:relative;
-                                "
-                            >
+            <div class="admin-search-box">
 
-                                <i
-                                    class="fa-solid fa-magnifying-glass"
-                                    style="
-                                        position:absolute;
-                                        left:15px;
-                                        top:50%;
-                                        transform:translateY(-50%);
-                                        color:#a69aa0;
-                                        pointer-events:none;
-                                    "
-                                ></i>
+                <i class="fa-solid fa-magnifying-glass"></i>
 
-                                <input
-                                    type="search"
-                                    id="recherche"
-                                    name="recherche"
-                                    value="<?= htmlspecialchars($recherche) ?>"
-                                    placeholder="Rechercher une catégorie..."
-                                    style="
-                                        padding-left:44px;
-                                    "
-                                >
+                <input
+                    type="search"
+                    name="recherche"
+                    value="<?= htmlspecialchars($recherche) ?>"
+                    placeholder="Rechercher une catégorie..."
+                >
 
-                            </div>
-
-                        </div>
+            </div>
 
 
-                        <button
-                            type="submit"
-                            class="admin-btn admin-btn-primary"
-                        >
-
-                            <i class="fa-solid fa-magnifying-glass"></i>
-
-                            Rechercher
-
-                        </button>
+            <button
+                type="submit"
+                class="admin-btn admin-btn-primary"
+            >
+                <i class="fa-solid fa-magnifying-glass"></i>
+                Rechercher
+            </button>
 
 
-                        <?php if ($recherche !== ''): ?>
+            <?php if ($recherche !== ''): ?>
 
-                            <a
-                                href="categories.php"
-                                class="admin-btn admin-btn-secondary"
-                            >
+                <a
+                    href="categories.php"
+                    class="admin-btn admin-btn-light"
+                >
+                    <i class="fa-solid fa-rotate-left"></i>
+                    Réinitialiser
+                </a>
 
-                                <i class="fa-solid fa-rotate-left"></i>
+            <?php endif; ?>
 
-                                Réinitialiser
+        </form>
 
-                            </a>
+    </div>
 
-                        <?php endif; ?>
-
-
-                    </form>
-
-                </div>
-
-            </section>
-
+</section>
 
             <!-- =================================================
                  CATÉGORIES

@@ -4,7 +4,7 @@ $messageWhatsApp = "Bonjour GlowCare Beauty 👋\n\n"
     . "Je souhaite avoir des informations concernant vos produits et services.\n\n"
     . "Merci 😊";
 
-$lienWhatsApp = "https://wa.me/221783369605?text="
+$lienWhatsApp = "https://wa.me/221788729218?text="
     . urlencode($messageWhatsApp);
 
 ?>

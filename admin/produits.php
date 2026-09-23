@@ -358,150 +358,140 @@ foreach ($produits as $produit) {
                 </div>
 
 
-                <div class="admin-section-body">
+                  <div class="admin-section-header">
+
+        <div>
+
+            <span class="admin-section-kicker">
+                Recherche
+            </span>
+
+            <h2>
+                Rechercher un produit
+            </h2>
+
+            <p>
+                Recherchez rapidement un produit ou filtrez-le par catégorie.
+            </p>
+
+        </div>
+
+        <div class="admin-section-icon">
+
+            <i class="fa-solid fa-box-open"></i>
+
+        </div>
+
+    </div>
 
 
-                    <form
-                        method="GET"
-                        action="produits.php"
-                        class="admin-form"
-                    >
+    <div class="admin-section-body">
 
-                        <div
-                            style="
-                                display:grid;
-                                grid-template-columns:minmax(0,2fr) minmax(180px,1fr) auto;
-                                gap:12px;
-                                align-items:end;
-                            "
+        <form
+            method="GET"
+            action="produits.php"
+            class="admin-form"
+        >
+
+            <div class="admin-filters">
+
+                <!-- RECHERCHE -->
+
+                <div class="admin-form-group">
+
+                   
+
+                        <input
+                            type="text"
+                            id="recherche"
+                            name="recherche"
+                            value="<?= htmlspecialchars($recherche) ?>"
+                            placeholder="Nom, description ou catégorie..."
                         >
 
-
-                            <!-- RECHERCHE -->
-
-                            <div class="admin-form-group">
-
-                                <label for="recherche">
-                                    Rechercher un produit
-                                </label>
-
-                                <div
-                                    style="
-                                        position:relative;
-                                    "
-                                >
-
-                                    <i
-                                        class="fa-solid fa-magnifying-glass"
-                                        style="
-                                            position:absolute;
-                                            left:14px;
-                                            top:50%;
-                                            transform:translateY(-50%);
-                                            color:#e85d83;
-                                            font-size:12px;
-                                        "
-                                    ></i>
-
-                                    <input
-                                        type="text"
-                                        id="recherche"
-                                        name="recherche"
-                                        value="<?= htmlspecialchars($recherche) ?>"
-                                        placeholder="Nom, description ou catégorie..."
-                                        style="padding-left:39px;"
-                                    >
-
-                                </div>
-
-                            </div>
-
-
-                            <!-- CATÉGORIE -->
-
-                            <div class="admin-form-group">
-
-                                <label for="categorie">
-                                    Catégorie
-                                </label>
-
-                                <select
-                                    name="categorie"
-                                    id="categorie"
-                                >
-
-                                    <option value="0">
-                                        Toutes les catégories
-                                    </option>
-
-                                    <?php foreach ($categories as $categorie): ?>
-
-                                        <option
-                                            value="<?= (int) $categorie['id'] ?>"
-                                            <?= $categorieFiltre === (int) $categorie['id']
-                                                ? 'selected'
-                                                : '' ?>
-                                        >
-
-                                            <?= htmlspecialchars(
-                                                $categorie['nom']
-                                            ) ?>
-
-                                        </option>
-
-                                    <?php endforeach; ?>
-
-                                </select>
-
-                            </div>
-
-
-                            <!-- BOUTON -->
-
-                            <button
-                                type="submit"
-                                class="admin-btn admin-btn-primary"
-                            >
-
-                                <i class="fa-solid fa-filter"></i>
-
-                                Filtrer
-
-                            </button>
-
-
-                        </div>
-
-
-                        <?php if (
-                            $recherche !== '' ||
-                            $categorieFiltre > 0
-                        ): ?>
-
-                            <div
-                                style="
-                                    margin-top:13px;
-                                "
-                            >
-
-                                <a
-                                    href="produits.php"
-                                    class="admin-btn admin-btn-secondary"
-                                >
-
-                                    <i class="fa-solid fa-rotate-left"></i>
-
-                                    Réinitialiser
-
-                                </a>
-
-                            </div>
-
-                        <?php endif; ?>
-
-                    </form>
+                    </div>
 
                 </div>
+
+
+                <!-- CATÉGORIE -->
+
+                <div class="admin-form-group">
+
+                    <label for="categorie">
+                        Catégorie
+                    </label>
+
+                    <select
+                        name="categorie"
+                        id="categorie"style="width: 190px; min-width: 190px;"
+                    >
+
+                        <option value="0">
+                            Toutes les catégories
+                        </option>
+
+                        <?php foreach ($categories as $categorie): ?>
+
+                            <option
+                                value="<?= (int) $categorie['id'] ?>"
+                                <?= $categorieFiltre === (int) $categorie['id']
+                                    ? 'selected'
+                                    : '' ?>
+                            >
+
+                                <?= htmlspecialchars($categorie['nom']) ?>
+
+                            </option>
+
+                        <?php endforeach; ?>
+
+                    </select>
+
+                </div>
+
+
+                <!-- FILTRER -->
+
+                <button
+                    type="submit"
+                    class="admin-btn admin-btn-primary admin-filter-btn"
+                >
+
+                    <i class="fa-solid fa-filter"></i>
+
+                    Filtrer
+
+                </button>
+
+            </div>
+
+
+            <?php if (
+                $recherche !== '' ||
+                $categorieFiltre > 0
+            ): ?>
+
+                <div class="admin-reset-container">
+
+                    <a
+                        href="produits.php"
+                        class="admin-btn admin-btn-secondary"
+                    >
+
+                        <i class="fa-solid fa-rotate-left"></i>
+
+                        Réinitialiser
+
+                    </a>
+
+                </div>
+
+            <?php endif; ?>
+
+        </form>
+
+    </div>
 
             </section>
 
