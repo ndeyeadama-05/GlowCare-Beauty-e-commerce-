@@ -8,426 +8,214 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-
-/* =========================================================
-   FICHIERS
-========================================================= */
-
 require_once __DIR__ . '/config/env.php';
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/includes/functions.php';
-require_once __DIR__ . '/includes/wave.php';
+
+
+/* =========================================================
+   CONFIGURATION
+========================================================= */
+
+// Numéro WhatsApp du vendeur : format international, sans "+"
+// Tu peux aussi le définir dans le .env : WHATSAPP_NUMBER=221788729218
+$numeroWhatsApp = preg_replace(
+    '/\D/',
+    '',
+    $_ENV['WHATSAPP_NUMBER'] ?? '221788729218'
+);
+
+
+/* =========================================================
+   JETON CSRF
+========================================================= */
+
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+
+
+/* =========================================================
+   OUTILS
+========================================================= */
+
+/* Prix pour le message WhatsApp : 8 000 FCFA */
+function prixWhatsapp($montant): string
+{
+    return number_format((float) $montant, 0, ',', ' ') . ' FCFA';
+}
+
+/* Panier de la session : [id => quantité], valeurs valides uniquement */
+function panierSession(): array
+{
+    $panier = [];
+
+    if (empty($_SESSION['panier']) || !is_array($_SESSION['panier'])) {
+        return $panier;
+    }
+
+    foreach ($_SESSION['panier'] as $id => $quantite) {
+        $id       = (int) $id;
+        $quantite = (int) $quantite;
+
+        if ($id > 0 && $quantite > 0) {
+            $panier[$id] = $quantite;
+        }
+    }
+
+    return $panier;
+}
+
+/*
+ * Charge les produits du panier depuis la base.
+ * Retourne [lignes, total, idsIntrouvables]
+ */
+function chargerPanier(PDO $pdo, array $panier): array
+{
+    $lignes      = [];
+    $total       = 0;
+    $introuvables = [];
+
+    if (empty($panier)) {
+        return [$lignes, $total, $introuvables];
+    }
+
+    $ids = array_keys($panier);
+
+    $placeholders = implode(',', array_fill(0, count($ids), '?'));
+
+    $stmt = $pdo->prepare("
+        SELECT id, nom, prix, stock, image
+        FROM produits
+        WHERE id IN ($placeholders)
+    ");
+    $stmt->execute($ids);
+
+    $trouves = [];
+
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $produit) {
+        $trouves[(int) $produit['id']] = $produit;
+    }
+
+    foreach ($panier as $id => $quantite) {
+
+        if (!isset($trouves[$id])) {
+            $introuvables[] = $id;
+            continue;
+        }
+
+        $produit = $trouves[$id];
+
+        $sousTotal = (float) $produit['prix'] * $quantite;
+
+        $lignes[] = [
+            'id'         => $id,
+            'nom'        => $produit['nom'],
+            'prix'       => (float) $produit['prix'],
+            'stock'      => (int) $produit['stock'],
+            'image'      => $produit['image'],
+            'quantite'   => $quantite,
+            'sous_total' => $sousTotal,
+        ];
+
+        $total += $sousTotal;
+    }
+
+    return [$lignes, $total, $introuvables];
+}
 
 
 /* =========================================================
    VARIABLES
 ========================================================= */
 
-$etape = $_GET['etape'] ?? 'informations';
-
 $messageErreur = '';
-$commandeId = (int)($_GET['commande'] ?? 0);
-
-
-/* =========================================================
-   ETAPE SUCCES WAVE
-========================================================= */
-
-if ($etape === 'succes') {
-
-    if ($commandeId <= 0) {
-        header('Location: index.php');
-        exit;
-    }
-
-    $stmt = $pdo->prepare("
-        SELECT
-            c.id,
-            c.total,
-            c.statut AS statut_commande,
-            c.mode_paiement,
-            p.statut AS statut_paiement,
-            p.methode,
-            p.reference,
-            p.transaction_id
-        FROM commandes c
-        INNER JOIN paiements p
-            ON p.commande_id = c.id
-        WHERE c.id = ?
-        ORDER BY p.id DESC
-        LIMIT 1
-    ");
-
-    $stmt->execute([$commandeId]);
-
-    $commande = $stmt->fetch(PDO::FETCH_ASSOC);
-
-    if (!$commande) {
-        header('Location: index.php');
-        exit;
-    }
-
-
-    /* =====================================================
-       VERIFICATION PAIEMENT
-    ===================================================== */
-
-    $paiementConfirme =
-        $commande['statut_commande'] === 'Payée'
-        &&
-        $commande['statut_paiement'] === 'Payé'
-        &&
-        $commande['methode'] === 'wave';
-
-
-    /* =====================================================
-       PAIEMENT CONFIRME
-    ===================================================== */
-
-    if ($paiementConfirme) {
-
-        unset($_SESSION['panier']);
-        unset($_SESSION['client']);
-        unset($_SESSION['paiement']);
-        unset($_SESSION['commande_id']);
-        unset($_SESSION['wave_checkout_id']);
-        unset($_SESSION['wave_reference']);
-
-        $titreSucces = "Paiement confirmé";
-
-        $messageSucces =
-            "Votre paiement Wave a été confirmé avec succès.";
-
-        $typeSucces = "wave";
-    }
-
-
-    /* =====================================================
-       PAIEMENT EN ATTENTE
-    ===================================================== */
-
-    else {
-
-        /*
-         * IMPORTANT :
-         * On ne vide PAS le panier tant que le webhook
-         * n'a pas confirmé le paiement.
-         */
-
-        $titreSucces = "Paiement en cours";
-
-        $messageSucces =
-            "Votre commande a bien été enregistrée. " .
-            "La confirmation du paiement est encore en cours.";
-
-        $typeSucces = "attente";
-    }
-}
-
-
-/* =========================================================
-   ETAPE LIVRAISON
-========================================================= */
-
-elseif ($etape === 'livraison') {
-
-    if ($commandeId <= 0) {
-        header('Location: index.php');
-        exit;
-    }
-
-
-    $stmt = $pdo->prepare("
-        SELECT
-            c.id,
-            c.total,
-            c.statut AS statut_commande,
-            c.mode_paiement,
-            p.statut AS statut_paiement,
-            p.methode,
-            p.reference
-        FROM commandes c
-        INNER JOIN paiements p
-            ON p.commande_id = c.id
-        WHERE c.id = ?
-        ORDER BY p.id DESC
-        LIMIT 1
-    ");
-
-    $stmt->execute([$commandeId]);
-
-    $commande = $stmt->fetch(PDO::FETCH_ASSOC);
-
-
-    if (!$commande) {
-        header('Location: index.php');
-        exit;
-    }
-
-
-    /* =====================================================
-       VERIFICATION MODE DE PAIEMENT
-    ===================================================== */
-
-    if ($commande['methode'] !== 'livraison') {
-
-        header(
-            'Location: checkout.php?etape=succes&commande=' .
-            $commandeId
-        );
-
-        exit;
-    }
-
-
-    /* =====================================================
-       NETTOYAGE SESSION
-    ===================================================== */
-
-    unset($_SESSION['panier']);
-    unset($_SESSION['client']);
-    unset($_SESSION['paiement']);
-    unset($_SESSION['commande_id']);
-    unset($_SESSION['wave_checkout_id']);
-    unset($_SESSION['wave_reference']);
-}
-
-
-/* =========================================================
-   ETAPE ERREUR
-========================================================= */
-
-elseif ($etape === 'erreur') {
-
-    /*
-     * La commande reste enregistrée en base.
-     *
-     * On ne supprime pas le panier ici afin de permettre
-     * au client de revenir et de réessayer.
-     */
-
-}
 
 
 /* =========================================================
    TRAITEMENT DU FORMULAIRE
 ========================================================= */
 
-elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    $action = $_POST['action'] ?? '';
-
-
-    if ($action !== 'payer') {
-
+    if (($_POST['action'] ?? '') !== 'whatsapp') {
         header('Location: checkout.php');
-
         exit;
     }
 
+    $panier = panierSession();
 
-    /* =====================================================
-       VERIFICATION PANIER
-    ===================================================== */
-
-    if (
-        empty($_SESSION['panier'])
-        ||
-        !is_array($_SESSION['panier'])
-    ) {
-
+    if (empty($panier)) {
         header('Location: panier.php');
-
         exit;
     }
 
-
-    /* =====================================================
-       INFORMATIONS CLIENT
-    ===================================================== */
-
-    $nom = trim($_POST['nom'] ?? '');
-
-    $telephone = trim(
-        $_POST['telephone'] ?? ''
-    );
-
-    $email = trim(
-        $_POST['email'] ?? ''
-    );
-
-    $adresse = trim(
-        $_POST['adresse'] ?? ''
-    );
-
-    $paiement = trim(
-        $_POST['paiement'] ?? ''
-    );
+    $nom       = trim($_POST['nom'] ?? '');
+    $telephone = trim($_POST['telephone'] ?? '');
+    $email     = trim($_POST['email'] ?? '');
+    $adresse   = trim($_POST['adresse'] ?? '');
 
 
-    /* =====================================================
-       VALIDATION CLIENT
-    ===================================================== */
+    /* ---------- Sécurité CSRF ---------- */
 
     if (
-        $nom === ''
-        ||
-        $telephone === ''
-        ||
-        $email === ''
-        ||
-        $adresse === ''
+        empty($_POST['csrf_token'])
+        || !hash_equals($_SESSION['csrf_token'], (string) $_POST['csrf_token'])
     ) {
-
-        $messageErreur =
-            "Veuillez remplir tous les champs obligatoires.";
+        $messageErreur = 'Votre session a expiré. Veuillez réessayer.';
     }
 
+
+    /* ---------- Validation des champs ---------- */
+
+    elseif ($nom === '' || $telephone === '' || $email === '' || $adresse === '') {
+        $messageErreur = 'Veuillez remplir tous les champs obligatoires.';
+    }
+
+    elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $messageErreur = 'Veuillez saisir une adresse email valide.';
+    }
 
     elseif (
-        !filter_var(
-            $email,
-            FILTER_VALIDATE_EMAIL
-        )
+        !preg_match('/^[0-9+().\s-]{7,25}$/', $telephone)
+        || strlen(preg_replace('/\D/', '', $telephone)) < 8
     ) {
-
-        $messageErreur =
-            "Veuillez entrer une adresse email valide.";
+        $messageErreur = 'Veuillez saisir un numéro de téléphone valide.';
     }
 
 
-    elseif (
-        !in_array(
-            $paiement,
-            ['wave', 'livraison'],
-            true
-        )
-    ) {
+    /* ---------- Produits, stock et total ---------- */
 
-        $messageErreur =
-            "Veuillez choisir un mode de paiement valide.";
-    }
-
-
-    /* =====================================================
-       RECUPERATION PRODUITS
-    ===================================================== */
+    $produitsCommande = [];
+    $totalCommande    = 0;
 
     if ($messageErreur === '') {
 
-        $ids = array_keys(
-            $_SESSION['panier']
-        );
+        [$produitsCommande, $totalCommande, $introuvables] = chargerPanier($pdo, $panier);
 
+        // Produits supprimés du catalogue : on les retire du panier
+        if (!empty($introuvables)) {
 
-        if (empty($ids)) {
+            foreach ($introuvables as $id) {
+                unset($_SESSION['panier'][$id]);
+            }
 
+            $messageErreur =
+                'Un produit de votre panier n’est plus disponible. ' .
+                'Il a été retiré, veuillez vérifier votre commande.';
+        }
+
+        elseif (empty($produitsCommande) || $totalCommande <= 0) {
             header('Location: panier.php');
-
             exit;
         }
 
-
-        $placeholders = implode(
-            ',',
-            array_fill(
-                0,
-                count($ids),
-                '?'
-            )
-        );
-
-
-        $stmt = $pdo->prepare("
-            SELECT
-                id,
-                nom,
-                prix,
-                stock,
-                image
-            FROM produits
-            WHERE id IN ($placeholders)
-        ");
-
-
-        $stmt->execute($ids);
-
-
-        $produits =
-            $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-
-        /* =================================================
-           VERIFICATION PRODUITS EXISTANTS
-        ================================================= */
-
-        $produitsTrouves = [];
-
-        foreach ($produits as $produit) {
-
-            $produitsTrouves[
-                (int)$produit['id']
-            ] = $produit;
-        }
-
-
-        foreach ($ids as $id) {
-
-            $id = (int)$id;
-
-            $quantite =
-                (int)(
-                    $_SESSION['panier'][$id]
-                    ?? 0
-                );
-
-
-            if ($quantite <= 0) {
-                continue;
-            }
-
-
-            if (!isset($produitsTrouves[$id])) {
-
-                $messageErreur =
-                    "Un produit de votre panier n'est plus disponible.";
-
-                break;
-            }
-        }
-
-
-        /* =================================================
-           VERIFICATION STOCK
-        ================================================= */
-
-        if ($messageErreur === '') {
-
-            foreach ($produits as $produit) {
-
-                $quantite =
-                    (int)(
-                        $_SESSION['panier'][
-                            $produit['id']
-                        ] ?? 0
-                    );
-
-
-                if ($quantite <= 0) {
-                    continue;
-                }
-
-
-                if (
-                    $quantite >
-                    (int)$produit['stock']
-                ) {
-
+        else {
+            foreach ($produitsCommande as $produit) {
+                if ($produit['quantite'] > $produit['stock']) {
                     $messageErreur =
-                        "Le produit « " .
-                        e($produit['nom']) .
-                        " » ne possède pas assez de stock.";
-
+                        'Le stock de « ' . $produit['nom'] . ' » est insuffisant. ' .
+                        'Quantité disponible : ' . $produit['stock'] . '.';
                     break;
                 }
             }
@@ -435,48 +223,7 @@ elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
 
-    /* =====================================================
-       CALCUL TOTAL
-    ===================================================== */
-
-    if ($messageErreur === '') {
-
-        $total = 0;
-
-
-        foreach ($produits as $produit) {
-
-            $quantite =
-                (int)(
-                    $_SESSION['panier'][
-                        $produit['id']
-                    ] ?? 0
-                );
-
-
-            if ($quantite <= 0) {
-                continue;
-            }
-
-
-            $total +=
-                (float)$produit['prix']
-                *
-                $quantite;
-        }
-
-
-        if ($total <= 0) {
-
-            $messageErreur =
-                "Le montant de la commande est invalide.";
-        }
-    }
-
-
-    /* =====================================================
-       CREATION COMMANDE
-    ===================================================== */
+    /* ---------- Enregistrement de la commande ---------- */
 
     if ($messageErreur === '') {
 
@@ -484,1384 +231,331 @@ elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $pdo->beginTransaction();
 
-
-            /* =============================================
-               CLIENT
-            ============================================= */
-
             $stmt = $pdo->prepare("
-                INSERT INTO clients
-                (
-                    nom,
-                    telephone,
-                    email,
-                    adresse
-                )
+                INSERT INTO clients (nom, telephone, email, adresse)
                 VALUES (?, ?, ?, ?)
             ");
-
-
-            $stmt->execute([
-                $nom,
-                $telephone,
-                $email,
-                $adresse
-            ]);
-
-
-            $clientId =
-                (int)$pdo->lastInsertId();
-
-
-            /* =============================================
-               COMMANDE
-            ============================================= */
+            $stmt->execute([$nom, $telephone, $email, $adresse]);
+            $clientId = (int) $pdo->lastInsertId();
 
             $stmt = $pdo->prepare("
-                INSERT INTO commandes
-                (
-                    client_id,
-                    total,
-                    statut,
-                    mode_paiement
-                )
+                INSERT INTO commandes (client_id, total, statut, mode_paiement)
                 VALUES (?, ?, ?, ?)
             ");
-
-
-            $stmt->execute([
-                $clientId,
-                $total,
-                'En attente',
-                $paiement
-            ]);
-
-
-            $commandeId =
-                (int)$pdo->lastInsertId();
-
-
-            /* =============================================
-               DETAILS COMMANDE
-            ============================================= */
+            $stmt->execute([$clientId, $totalCommande, 'En attente', 'whatsapp']);
+            $commandeId = (int) $pdo->lastInsertId();
 
             $stmtDetail = $pdo->prepare("
-                INSERT INTO commande_details
-                (
-                    commande_id,
-                    produit_id,
-                    quantite,
-                    prix
-                )
+                INSERT INTO commande_details (commande_id, produit_id, quantite, prix)
                 VALUES (?, ?, ?, ?)
             ");
 
-
-            foreach ($produits as $produit) {
-
-                $quantite =
-                    (int)(
-                        $_SESSION['panier'][
-                            $produit['id']
-                        ] ?? 0
-                    );
-
-
-                if ($quantite <= 0) {
-                    continue;
-                }
-
-
+            foreach ($produitsCommande as $produit) {
                 $stmtDetail->execute([
                     $commandeId,
                     $produit['id'],
-                    $quantite,
-                    $produit['prix']
+                    $produit['quantite'],
+                    $produit['prix'],
                 ]);
             }
-
-
-            /* =============================================
-               REFERENCE GLOWCARE
-            ============================================= */
-
-            $reference =
-                'GC-CMD-' .
-                $commandeId .
-                '-' .
-                time();
-
-
-            /* =============================================
-               PAIEMENT
-            ============================================= */
-
-            $stmt = $pdo->prepare("
-                INSERT INTO paiements
-                (
-                    commande_id,
-                    montant,
-                    methode,
-                    statut,
-                    reference
-                )
-                VALUES (?, ?, ?, ?, ?)
-            ");
-
-
-            $stmt->execute([
-                $commandeId,
-                $total,
-                $paiement,
-                'En attente',
-                $reference
-            ]);
-
-
-            /* =============================================
-               ID PAIEMENT
-            ============================================= */
-
-            $paiementId =
-                (int)$pdo->lastInsertId();
-
-
-            /* =============================================
-               VALIDATION TRANSACTION
-            ============================================= */
 
             $pdo->commit();
 
 
-            /* =============================================
-               SESSION CLIENT
-            ============================================= */
+            /* ---------- Message WhatsApp ---------- */
 
-            $_SESSION['client'] = [
+            $lignesProduits = [];
 
-                'nom' =>
-                    $nom,
-
-                'telephone' =>
-                    $telephone,
-
-                'email' =>
-                    $email,
-
-                'adresse' =>
-                    $adresse
-            ];
-
-
-            $_SESSION['paiement'] =
-                $paiement;
-
-
-            $_SESSION['commande_id'] =
-                $commandeId;
-
-
-            /* =================================================
-               PAIEMENT A LA LIVRAISON
-            ================================================= */
-
-            if ($paiement === 'livraison') {
-
-                header(
-                    'Location: checkout.php?etape=livraison&commande=' .
-                    $commandeId
-                );
-
-                exit;
+            foreach ($produitsCommande as $produit) {
+                $lignesProduits[] =
+                    '• ' . $produit['nom'] .
+                    ' — Qté : ' . $produit['quantite'] .
+                    ' — ' . prixWhatsapp($produit['sous_total']);
             }
 
+            $message  = "Bonjour GlowCare Beauty ! 🌸\n";
+            $message .= "Je souhaite passer une commande sur votre boutique.\n";
+            $message .= "🧾 Commande n° #" . $commandeId . "\n\n";
 
-            /* =================================================
-               PAIEMENT WAVE
-            ================================================= */
+            $message .= "📦 MA COMMANDE\n";
+            $message .= "━━━━━━━━━━━━━━\n";
+            $message .= implode("\n", $lignesProduits) . "\n\n";
 
-            if ($paiement === 'wave') {
+            $message .= "💰 Total des produits : " . prixWhatsapp($totalCommande) . "\n";
+            $message .= "🚚 Frais de livraison : à confirmer\n";
+            $message .= "💵 Total final : à confirmer\n\n";
 
-                /* =============================================
-                   URL DE BASE
-                ============================================= */
+            $message .= "👤 INFORMATIONS DU CLIENT\n";
+            $message .= "• Nom : " . $nom . "\n";
+            $message .= "• Téléphone : " . $telephone . "\n";
+            $message .= "• Adresse : " . $adresse . "\n\n";
 
-                $baseUrl = rtrim(
-                    $_ENV['APP_URL']
-                    ?? 'http://glowcare-beauty.test',
-                    '/'
-                );
-
-
-                /* =============================================
-                   URL SUCCESS
-                ============================================= */
-
-                $successUrl =
-                    $baseUrl .
-                    '/checkout.php?etape=succes&commande=' .
-                    $commandeId;
+            $message .= "💳 MODE DE PAIEMENT\n";
+            $message .= "Je souhaite discuter avec vous pour choisir le mode de paiement.\n\n";
+            $message .= "Merci ! 😊";
 
 
-                /* =============================================
-                   URL ERREUR
-                ============================================= */
+            /* ---------- Nettoyage et redirection ---------- */
 
-                $errorUrl =
-                    $baseUrl .
-                    '/checkout.php?etape=erreur&commande=' .
-                    $commandeId;
+            unset($_SESSION['panier']);
 
-
-                /* =============================================
-                   CREATION CHECKOUT WAVE
-                ============================================= */
-
-                $waveResponse =
-                    waveCreateCheckout([
-
-                        'amount' =>
-                            number_format(
-                                $total,
-                                0,
-                                '.',
-                                ''
-                            ),
-
-                        'currency' =>
-                            'XOF',
-
-                        'success_url' =>
-                            $successUrl,
-
-                        'error_url' =>
-                            $errorUrl,
-
-                        'client_reference' =>
-                            $reference
-                    ]);
-
-
-                /* =============================================
-                   VERIFICATION REPONSE WAVE
-                ============================================= */
-
-                if (
-                    !$waveResponse
-                    ||
-                    empty(
-                        $waveResponse[
-                            'wave_launch_url'
-                        ]
-                    )
-                ) {
-
-                    error_log(
-                        'GlowCare Wave Error: ' .
-                        print_r(
-                            $waveResponse,
-                            true
-                        )
-                    );
-
-
-                    header(
-                        'Location: checkout.php?etape=erreur&commande=' .
-                        $commandeId
-                    );
-
-                    exit;
-                }
-
-
-                /* =============================================
-                   SAUVEGARDE SESSION WAVE
-                ============================================= */
-
-                $_SESSION['wave_checkout_id'] =
-                    $waveResponse['id']
-                    ?? null;
-
-
-                $_SESSION['wave_reference'] =
-                    $reference;
-
-
-                /* =============================================
-                   REDIRECTION WAVE
-                ============================================= */
-
-                header(
-                    'Location: ' .
-                    $waveResponse[
-                        'wave_launch_url'
-                    ]
-                );
-
-                exit;
-            }
-
-
-            /* =================================================
-               SECURITE
-            ================================================= */
+            // Nouveau jeton : empêche de renvoyer le même formulaire
+            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 
             header(
-                'Location: index.php'
+                'Location: https://wa.me/' . $numeroWhatsApp .
+                '?text=' . rawurlencode($message)
             );
-
             exit;
-
 
         } catch (Throwable $e) {
 
-            if (
-                $pdo->inTransaction()
-            ) {
-
+            if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
 
+            error_log('GlowCare checkout WhatsApp error: ' . $e->getMessage());
 
             $messageErreur =
-                "Une erreur est survenue lors de la création de votre commande.";
-
-
-            error_log(
-                'GlowCare Checkout Error: ' .
-                $e->getMessage()
-            );
+                'Une erreur est survenue pendant l’enregistrement de votre commande. ' .
+                'Veuillez réessayer.';
         }
     }
 }
 
 
 /* =========================================================
-   PANIER POUR AFFICHAGE
+   AFFICHAGE DU PANIER
 ========================================================= */
 
-if (
-    $etape === 'informations'
-    &&
-    empty($_SESSION['panier'])
-) {
+$panier = panierSession();
 
-    header(
-        'Location: panier.php'
-    );
-
+if (empty($panier)) {
+    header('Location: panier.php');
     exit;
 }
 
+[$produitsPanier, $totalPanier, $introuvables] = chargerPanier($pdo, $panier);
 
-/* =========================================================
-   PRODUITS DU PANIER
-========================================================= */
+// Produits supprimés du catalogue : on nettoie le panier
+foreach ($introuvables as $id) {
+    unset($_SESSION['panier'][$id]);
+}
 
-$produitsPanier = [];
-
-$totalPanier = 0;
-
-
-if (
-    $etape === 'informations'
-    &&
-    !empty($_SESSION['panier'])
-) {
-
-    $idsPanier =
-        array_keys(
-            $_SESSION['panier']
-        );
-
-
-    if (!empty($idsPanier)) {
-
-        $placeholders =
-            implode(
-                ',',
-                array_fill(
-                    0,
-                    count($idsPanier),
-                    '?'
-                )
-            );
-
-
-        $stmt = $pdo->prepare("
-            SELECT
-                id,
-                nom,
-                prix,
-                image
-            FROM produits
-            WHERE id IN ($placeholders)
-        ");
-
-
-        $stmt->execute(
-            $idsPanier
-        );
-
-
-        $produitsPanier =
-            $stmt->fetchAll(
-                PDO::FETCH_ASSOC
-            );
-
-
-        foreach (
-            $produitsPanier
-            as $produit
-        ) {
-
-            $quantite =
-                (int)(
-                    $_SESSION['panier'][
-                        $produit['id']
-                    ] ?? 0
-                );
-
-
-            $totalPanier +=
-                (float)$produit['prix']
-                *
-                $quantite;
-        }
-    }
+if (empty($produitsPanier)) {
+    header('Location: panier.php');
+    exit;
 }
 
 ?>
 
-
 <?php require_once __DIR__ . '/includes/header.php'; ?>
 
 
-<!-- =========================================================
-     CHECKOUT
-========================================================= -->
-
 <div class="checkout-page">
 
+    <div class="checkout-header">
+        <span class="checkout-eyebrow">GLOWCARE BEAUTY</span>
+        <h1>Finaliser ma commande</h1>
+        <p>Complétez vos informations pour terminer votre commande.</p>
+    </div>
 
-    <?php if ($etape === 'informations'): ?>
-
-
-        <!-- =================================================
-             TITRE
-        ================================================= -->
-
-        <div class="checkout-header">
-
-            <span class="checkout-eyebrow">
-                GLOWCARE BEAUTY
-            </span>
-
-            <h1>
-                Finaliser ma commande
-            </h1>
-
-            <p>
-                Complétez vos informations pour terminer votre commande.
-            </p>
-
+    <?php if ($messageErreur !== ''): ?>
+        <div class="checkout-error">
+            <i class="fa-solid fa-circle-exclamation"></i>
+            <span><?= e($messageErreur) ?></span>
         </div>
-
-
-        <!-- =================================================
-             MESSAGE ERREUR
-        ================================================= -->
-
-        <?php if ($messageErreur !== ''): ?>
-
-            <div class="checkout-error">
-
-                <i class="fa-solid fa-circle-exclamation"></i>
-
-                <span>
-                    <?= e($messageErreur) ?>
-                </span>
-
-            </div>
-
-        <?php endif; ?>
-
-
-        <!-- =================================================
-             FORMULAIRE
-        ================================================= -->
-
-        <form
-            method="POST"
-            action="checkout.php"
-            class="checkout-layout"
-        >
-
-            <input
-                type="hidden"
-                name="action"
-                value="payer"
-            >
-
-
-            <!-- =================================================
-                 PARTIE PRINCIPALE
-            ================================================= -->
-
-            <div class="checkout-main">
-
-
-                <!-- =================================================
-                     INFORMATIONS CLIENT
-                ================================================= -->
-
-                <div class="checkout-card">
-
-                    <div class="checkout-card-header">
-
-                        <div class="checkout-card-icon">
-
-                            <i class="fa-solid fa-user"></i>
-
-                        </div>
-
-                        <div>
-
-                            <h2>
-                                Vos informations
-                            </h2>
-
-                            <p>
-                                Ces informations nous permettent de préparer votre commande.
-                            </p>
-
-                        </div>
-
-                    </div>
-
-
-                    <div class="checkout-fields">
-
-
-                        <!-- NOM -->
-
-                        <div class="checkout-field">
-
-                            <label for="nom">
-                                Nom complet
-                            </label>
-
-                            <input
-                                type="text"
-                                id="nom"
-                                name="nom"
-                                placeholder="Votre nom complet"
-                                value="<?= e($_POST['nom'] ?? '') ?>"
-                                autocomplete="name"
-                                required
-                            >
-
-                        </div>
-
-
-                        <!-- TELEPHONE -->
-
-                        <div class="checkout-field">
-
-                            <label for="telephone">
-                                Téléphone
-                            </label>
-
-                            <input
-                                type="tel"
-                                id="telephone"
-                                name="telephone"
-                                placeholder="77 000 00 00"
-                                value="<?= e($_POST['telephone'] ?? '') ?>"
-                                autocomplete="tel"
-                                required
-                            >
-
-                        </div>
-
-
-                        <!-- EMAIL -->
-
-                        <div class="checkout-field">
-
-                            <label for="email">
-                                Adresse email
-                            </label>
-
-                            <input
-                                type="email"
-                                id="email"
-                                name="email"
-                                placeholder="exemple@email.com"
-                                value="<?= e($_POST['email'] ?? '') ?>"
-                                autocomplete="email"
-                                required
-                            >
-
-                        </div>
-
-
-                        <!-- ADRESSE -->
-
-                        <div class="checkout-field checkout-field-full">
-
-                            <label for="adresse">
-                                Adresse de livraison
-                            </label>
-
-                            <textarea
-                                id="adresse"
-                                name="adresse"
-                                rows="4"
-                                placeholder="Quartier, rue, repère..."
-                                autocomplete="street-address"
-                                required
-                            ><?= e($_POST['adresse'] ?? '') ?></textarea>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-
-                <!-- =================================================
-                     MODE DE PAIEMENT
-                ================================================= -->
-
-                <div class="checkout-card">
-
-                    <div class="checkout-card-header">
-
-                        <div class="checkout-card-icon">
-
-                            <i class="fa-solid fa-wallet"></i>
-
-                        </div>
-
-                        <div>
-
-                            <h2>
-                                Mode de paiement
-                            </h2>
-
-                            <p>
-                                Choisissez comment vous souhaitez régler votre commande.
-                            </p>
-
-                        </div>
-
-                    </div>
-
-
-                    <div class="payment-options">
-
-
-                        <!-- =================================================
-                             WAVE
-                        ================================================= -->
-
-                        <label class="payment-option">
-
-                            <input
-                                type="radio"
-                                name="paiement"
-                                value="wave"
-                                <?= ($_POST['paiement'] ?? 'wave') === 'wave'
-                                    ? 'checked'
-                                    : '' ?>
-                                required
-                            >
-
-                            <div class="payment-option-content">
-
-                                <div class="payment-option-logo wave-icone">
-
-                                    <span>
-                                       <img src="assets/images/wave-icon.png" alt="Wave" style="width: 42px; height: 42px; border-radius: 12px;">
-                                      
-                                    </span>
-
-                                </div>
-
-                                <div class="payment-option-text">
-
-                                    <strong>
-                                        Paiement avec Wave
-                                    </strong>
-
-                                    <span>
-                                        Payez directement avec votre compte Wave.
-                                    </span>
-
-                                </div>
-
-                                <div class="payment-option-check">
-
-                                    <i class="fa-solid fa-check"></i>
-
-                                </div>
-
-                            </div>
-
-                        </label>
-
-
-                        <!-- =================================================
-                             PAIEMENT LIVRAISON
-                        ================================================= -->
-
-                        <label class="payment-option">
-
-                            <input
-                                type="radio"
-                                name="paiement"
-                                value="livraison"
-                                <?= ($_POST['paiement'] ?? '') === 'livraison'
-                                    ? 'checked'
-                                    : '' ?>
-                            >
-
-                            <div class="payment-option-content">
-
-                                <div class="payment-option-logo delivery-logo">
-
-                                    <i class="fa-solid fa-truck"></i>
-
-                                </div>
-
-                                <div class="payment-option-text">
-
-                                    <strong>
-                                        Paiement à la livraison
-                                    </strong>
-
-                                    <span>
-                                        Payez en espèces lors de la réception de votre commande.
-                                    </span>
-
-                                </div>
-
-                                <div class="payment-option-check">
-
-                                    <i class="fa-solid fa-check"></i>
-
-                                </div>
-
-                            </div>
-
-                        </label>
-
-                    </div>
-
-
-                    <!-- =================================================
-                         SECURITE
-                    ================================================= -->
-
-                    <div class="checkout-security">
-
-                        <i class="fa-solid fa-shield-halved"></i>
-
-                        <span>
-                            Vos informations sont protégées et votre paiement Wave est traité de manière sécurisée.
-                        </span>
-
-                    </div>
-
-                </div>
-
-
-                <!-- =================================================
-                     BOUTON
-                ================================================= -->
-
-                <button
-                    type="submit"
-                    class="checkout-submit"
-                >
-
-                    <span class="button-wave">
-
-                        <i class="fa-solid fa-wave-square"></i>
-
-                        Payer avec Wave
-
-                    </span>
-
-
-                    <span class="button-delivery">
-
-                        <i class="fa-solid fa-check"></i>
-
-                        Confirmer la commande
-
-                    </span>
-
-                </button>
-
-
-                <!-- =================================================
-                     RETOUR PANIER
-                ================================================= -->
-
-                <a
-                    href="panier.php"
-                    class="checkout-back"
-                >
-
-                    <i class="fa-solid fa-arrow-left"></i>
-
-                    Retour au panier
-
-                </a>
-
-            </div>
-
-
-            <!-- =================================================
-                 RESUME
-            ================================================= -->
-
-            <aside class="checkout-summary">
-
-                <div class="checkout-card summary-card">
-
-
-                    <div class="summary-title">
-
-                        <h2>
-                            Votre commande
-                        </h2>
-
-                        <span>
-
-                            <?= count($produitsPanier) ?>
-
-                            article<?= count($produitsPanier) > 1 ? 's' : '' ?>
-
-                        </span>
-
-                    </div>
-
-
-                    <div class="summary-products">
-
-
-                        <?php foreach ($produitsPanier as $produit): ?>
-
-                            <?php
-
-                            $quantite =
-                                (int)(
-                                    $_SESSION['panier'][
-                                        $produit['id']
-                                    ] ?? 0
-                                );
-
-
-                            $sousTotal =
-                                (float)$produit['prix']
-                                *
-                                $quantite;
-
-                            ?>
-
-
-                            <div class="summary-product">
-
-
-                                <div class="summary-product-image">
-
-                                    <?php if (!empty($produit['image'])): ?>
-
-                                        <img
-                                            src="assets/images/<?= e($produit['image']) ?>"
-                                            alt="<?= e($produit['nom']) ?>"
-                                            loading="lazy"
-                                        >
-
-                                    <?php else: ?>
-
-                                        <div class="summary-product-placeholder">
-
-                                            <i class="fa-solid fa-image"></i>
-
-                                        </div>
-
-                                    <?php endif; ?>
-
-                                </div>
-
-
-                                <div class="summary-product-info">
-
-                                    <strong>
-                                        <?= e($produit['nom']) ?>
-                                    </strong>
-
-                                    <span>
-
-                                        <?= $quantite ?>
-
-                                        ×
-
-                                        <?= formatPrix($produit['prix']) ?>
-
-                                    </span>
-
-                                </div>
-
-
-                                <strong class="summary-product-price">
-
-                                    <?= formatPrix($sousTotal) ?>
-
-                                </strong>
-
-                            </div>
-
-
-                        <?php endforeach; ?>
-
-                    </div>
-
-
-                    <!-- =================================================
-                         TOTAL
-                    ================================================= -->
-
-                    <div class="summary-total">
-
-                        <span>
-                            Total
-                        </span>
-
-                        <strong>
-                            <?= formatPrix($totalPanier) ?>
-                        </strong>
-
-                    </div>
-
-
-                    <!-- =================================================
-                         NOTE
-                    ================================================= -->
-
-                    <div class="summary-note">
-
-                        <i class="fa-solid fa-circle-info"></i>
-
-                        <span>
-                            La livraison sera organisée après confirmation de votre commande.
-                        </span>
-
-                    </div>
-
-                </div>
-
-            </aside>
-
-        </form>
-
-
-    <?php elseif ($etape === 'livraison'): ?>
-
-
-        <!-- =================================================
-             CONFIRMATION PAIEMENT LIVRAISON
-        ================================================= -->
-
-        <div class="checkout-result">
-
-
-            <div class="result-icon delivery-result-icon">
-
-                <i class="fa-solid fa-truck"></i>
-
-            </div>
-
-
-            <span class="result-eyebrow">
-                COMMANDE CONFIRMÉE
-            </span>
-
-
-            <h1>
-                Merci pour votre commande !
-            </h1>
-
-
-            <p>
-
-                Votre commande
-
-                <strong>
-                    #<?= e($commande['id']) ?>
-                </strong>
-
-                a bien été enregistrée.
-
-            </p>
-
-
-            <p>
-
-                Vous paierez
-
-                <strong>
-                    <?= formatPrix($commande['total']) ?>
-                </strong>
-
-                à la livraison.
-
-            </p>
-
-
-            <div class="result-reference">
-
-                <span>
-                    Référence
-                </span>
-
-                <strong>
-                    <?= e($commande['reference']) ?>
-                </strong>
-
-            </div>
-
-
-            <div class="result-actions">
-
-
-                <a
-                    href="index.php"
-                    class="result-primary-button"
-                >
-
-                    <i class="fa-solid fa-house"></i>
-
-                    Retour à l'accueil
-
-                </a>
-
-
-                <a
-                    href="boutique.php"
-                    class="result-secondary-button"
-                >
-
-                    Continuer mes achats
-
-                </a>
-
-
-            </div>
-
-        </div>
-
-
-    <?php elseif ($etape === 'succes'): ?>
-
-
-        <!-- =================================================
-             RETOUR WAVE
-        ================================================= -->
-
-        <div class="checkout-result">
-
-
-            <?php if ($paiementConfirme): ?>
-
-
-                <!-- =================================================
-                     PAIEMENT CONFIRME
-                ================================================= -->
-
-                <div class="result-icon success-result-icon">
-
-                    <i class="fa-solid fa-check"></i>
-
-                </div>
-
-
-                <span class="result-eyebrow">
-                    PAIEMENT CONFIRMÉ
-                </span>
-
-
-                <h1>
-                    Merci pour votre commande !
-                </h1>
-
-
-                <p>
-                    Votre paiement Wave a été confirmé.
-                </p>
-
-
-                <p>
-
-                    Votre commande
-
-                    <strong>
-                        #<?= e($commande['id']) ?>
-                    </strong>
-
-                    est maintenant enregistrée.
-
-                </p>
-
-
-                <div class="result-reference">
-
-                    <span>
-                        Référence
-                    </span>
-
-                    <strong>
-                        <?= e($commande['reference']) ?>
-                    </strong>
-
-                </div>
-
-
-                <?php if (!empty($commande['transaction_id'])): ?>
-
-                    <div class="result-reference">
-
-                        <span>
-                            Transaction Wave
-                        </span>
-
-                        <strong>
-                            <?= e($commande['transaction_id']) ?>
-                        </strong>
-
-                    </div>
-
-                <?php endif; ?>
-
-
-                <div class="result-actions">
-
-
-                    <a
-                        href="index.php"
-                        class="result-primary-button"
-                    >
-
-                        <i class="fa-solid fa-house"></i>
-
-                        Retour à l'accueil
-
-                    </a>
-
-
-                    <a
-                        href="boutique.php"
-                        class="result-secondary-button"
-                    >
-
-                        Continuer mes achats
-
-                    </a>
-
-
-                </div>
-
-
-            <?php else: ?>
-
-
-                <!-- =================================================
-                     PAIEMENT EN ATTENTE
-                ================================================= -->
-
-                <div class="result-icon pending-result-icon">
-
-                    <i class="fa-solid fa-clock"></i>
-
-                </div>
-
-
-                <span class="result-eyebrow">
-                    PAIEMENT EN COURS
-                </span>
-
-
-                <h1>
-                    Votre commande est enregistrée
-                </h1>
-
-
-                <p>
-
-                    Votre commande
-
-                    <strong>
-                        #<?= e($commande['id']) ?>
-                    </strong>
-
-                    a bien été créée.
-
-                </p>
-
-
-                <p>
-                    Nous attendons encore la confirmation du paiement Wave.
-                </p>
-
-
-                <div class="result-reference">
-
-                    <span>
-                        Référence
-                    </span>
-
-                    <strong>
-                        <?= e($commande['reference']) ?>
-                    </strong>
-
-                </div>
-
-
-                <div class="result-actions">
-
-
-                    <a
-                        href="index.php"
-                        class="result-primary-button"
-                    >
-
-                        <i class="fa-solid fa-house"></i>
-
-                        Retour à l'accueil
-
-                    </a>
-
-
-                    <a
-                        href="boutique.php"
-                        class="result-secondary-button"
-                    >
-
-                        Continuer mes achats
-
-                    </a>
-
-
-                </div>
-
-
-            <?php endif; ?>
-
-        </div>
-
-
-    <?php elseif ($etape === 'erreur'): ?>
-
-
-        <!-- =================================================
-             ERREUR PAIEMENT
-        ================================================= -->
-
-        <div class="checkout-result">
-
-
-            <div class="result-icon error-result-icon">
-
-                <i class="fa-solid fa-xmark"></i>
-
-            </div>
-
-
-            <span class="result-eyebrow">
-                PAIEMENT NON FINALISÉ
-            </span>
-
-
-            <h1>
-                Le paiement n'a pas abouti
-            </h1>
-
-
-            <p>
-                Votre commande a peut-être été créée, mais le paiement Wave n'a pas pu être finalisé.
-            </p>
-
-
-            <p>
-                Vous pouvez revenir à votre panier et réessayer.
-            </p>
-
-
-            <?php if ($commandeId > 0): ?>
-
-                <div class="result-reference">
-
-                    <span>
-                        Numéro de commande
-                    </span>
-
-                    <strong>
-                        #<?= e($commandeId) ?>
-                    </strong>
-
-                </div>
-
-            <?php endif; ?>
-
-
-            <div class="result-actions">
-
-
-                <a
-                    href="panier.php"
-                    class="result-primary-button"
-                >
-
-                    <i class="fa-solid fa-cart-shopping"></i>
-
-                    Retour au panier
-
-                </a>
-
-
-                <a
-                    href="index.php"
-                    class="result-secondary-button"
-                >
-
-                    Retour à l'accueil
-
-                </a>
-
-
-            </div>
-
-        </div>
-
-
     <?php endif; ?>
+
+    <form method="POST" action="checkout.php" class="checkout-layout">
+
+        <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_token']) ?>">
+
+        <div class="checkout-main">
+
+            <!-- INFORMATIONS CLIENT -->
+            <div class="checkout-card">
+
+                <div class="checkout-card-header">
+                    <div class="checkout-card-icon">
+                        <i class="fa-solid fa-user"></i>
+                    </div>
+                    <div>
+                        <h2>Vos informations</h2>
+                        <p>Ces informations nous permettent de préparer votre commande.</p>
+                    </div>
+                </div>
+
+                <div class="checkout-fields">
+
+                    <div class="checkout-field">
+                        <label for="nom">Nom complet</label>
+                        <input type="text" id="nom" name="nom"
+                               placeholder="Votre nom complet"
+                               value="<?= e($_POST['nom'] ?? '') ?>"
+                               autocomplete="name" required>
+                    </div>
+
+                    <div class="checkout-field">
+                        <label for="telephone">Téléphone</label>
+                        <input type="tel" id="telephone" name="telephone"
+                               placeholder="77 000 00 00"
+                               value="<?= e($_POST['telephone'] ?? '') ?>"
+                               autocomplete="tel" required>
+                    </div>
+
+                    <div class="checkout-field">
+                        <label for="email">Adresse email</label>
+                        <input type="email" id="email" name="email"
+                               placeholder="exemple@email.com"
+                               value="<?= e($_POST['email'] ?? '') ?>"
+                               autocomplete="email" required>
+                    </div>
+
+                    <div class="checkout-field checkout-field-full">
+                        <label for="adresse">Adresse de livraison</label>
+                        <textarea id="adresse" name="adresse" rows="4"
+                                  placeholder="Quartier, rue, repère..."
+                                  autocomplete="street-address"
+                                  required><?= e($_POST['adresse'] ?? '') ?></textarea>
+                    </div>
+
+                </div>
+            </div>
+
+
+            <!-- COMMANDE VIA WHATSAPP -->
+            <div class="checkout-card whatsapp-order-card">
+
+                <div class="whatsapp-order-header">
+                    <div class="whatsapp-order-icon">
+                        <i class="fa-brands fa-whatsapp"></i>
+                    </div>
+                    <div class="whatsapp-order-heading">
+                        <h2>Confirmation de commande</h2>
+                        <p>Échangez directement avec notre équipe pour finaliser votre commande.</p>
+                    </div>
+                </div>
+
+                <div class="whatsapp-order-content">
+
+                    <div class="whatsapp-order-item">
+                        <div class="whatsapp-order-item-icon"><i class="fa-solid fa-box-open"></i></div>
+                        <div class="whatsapp-order-item-text">
+                            <strong>Votre commande, en toute simplicité</strong>
+                            <span>Vos produits, les quantités et le montant seront transmis dans votre message WhatsApp.</span>
+                        </div>
+                    </div>
+
+                    <div class="whatsapp-order-item">
+                        <div class="whatsapp-order-item-icon"><i class="fa-solid fa-wallet"></i></div>
+                        <div class="whatsapp-order-item-text">
+                            <strong>Un paiement à convenir ensemble</strong>
+                            <span>Discutez avec le vendeur pour choisir votre mode de paiement et confirmer les frais de livraison.</span>
+                        </div>
+                    </div>
+
+                    <div class="whatsapp-order-item">
+                        <div class="whatsapp-order-item-icon"><i class="fa-solid fa-comments"></i></div>
+                        <div class="whatsapp-order-item-text">
+                            <strong>Un échange direct avec le vendeur</strong>
+                            <span>Posez vos questions et confirmez les détails de votre commande directement sur WhatsApp.</span>
+                        </div>
+                    </div>
+
+                </div>
+
+                <div class="whatsapp-order-notice">
+                    <i class="fa-solid fa-circle-info"></i>
+                    <span>Aucun paiement n'est effectué sur cette page. Le mode de paiement, les frais de livraison et le montant final seront confirmés avec le vendeur.</span>
+                </div>
+
+            </div>
+
+
+            <!-- BOUTON WHATSAPP -->
+            <button type="submit" name="action" value="whatsapp" class="whatsapp-order-submit">
+                <i class="fa-brands fa-whatsapp"></i>
+                <span>Commander sur WhatsApp</span>
+                <i class="fa-solid fa-arrow-right whatsapp-order-arrow"></i>
+            </button>
+
+            <p class="whatsapp-order-footer">
+                <i class="fa-solid fa-shield-halved"></i>
+                Vos informations sont utilisées pour préparer votre commande.
+            </p>
+
+            <a href="panier.php" class="checkout-back">
+                <i class="fa-solid fa-arrow-left"></i>
+                Retour au panier
+            </a>
+
+        </div>
+
+
+        <!-- RÉSUMÉ -->
+        <aside class="checkout-summary">
+            <div class="checkout-card summary-card">
+
+                <div class="summary-title">
+                    <h2>Votre commande</h2>
+                    <span>
+                        <?= count($produitsPanier) ?>
+                        article<?= count($produitsPanier) > 1 ? 's' : '' ?>
+                    </span>
+                </div>
+
+                <div class="summary-products">
+                    <?php foreach ($produitsPanier as $produit): ?>
+                        <div class="summary-product">
+
+                            <div class="summary-product-image">
+                                <?php if (!empty($produit['image'])): ?>
+                                    <img src="assets/images/<?= e($produit['image']) ?>"
+                                         alt="<?= e($produit['nom']) ?>" loading="lazy">
+                                <?php else: ?>
+                                    <div class="summary-product-placeholder">
+                                        <i class="fa-solid fa-image"></i>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+
+                            <div class="summary-product-info">
+                                <strong><?= e($produit['nom']) ?></strong>
+                                <span>
+                                    <?= (int) $produit['quantite'] ?> × <?= formatPrix($produit['prix']) ?>
+                                </span>
+                            </div>
+
+                            <strong class="summary-product-price">
+                                <?= formatPrix($produit['sous_total']) ?>
+                            </strong>
+
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+
+                <div class="summary-total">
+                    <span>Total</span>
+                    <strong><?= formatPrix($totalPanier) ?></strong>
+                </div>
+
+                <div class="summary-note">
+                    <i class="fa-solid fa-circle-info"></i>
+                    <span>La livraison sera organisée après confirmation de votre commande.</span>
+                </div>
+
+            </div>
+        </aside>
+
+    </form>
 
 </div>
 
 
-<!-- =========================================================
-     STYLE CHECKOUT
-========================================================= -->
-
 <style>
 
-/* =========================================================
-   CHECKOUT GENERAL
-========================================================= */
+/* ===== GÉNÉRAL ===== */
 
 .checkout-page{
     max-width:1250px;
@@ -1874,8 +568,7 @@ if (
     margin-bottom:50px;
 }
 
-.checkout-eyebrow,
-.result-eyebrow{
+.checkout-eyebrow{
     display:block;
     margin-bottom:12px;
     color:#dc4e76;
@@ -1898,9 +591,7 @@ if (
 }
 
 
-/* =========================================================
-   LAYOUT
-========================================================= */
+/* ===== LAYOUT ===== */
 
 .checkout-layout{
     display:grid;
@@ -1909,18 +600,13 @@ if (
     align-items:start;
 }
 
-.checkout-main{
-    min-width:0;
-}
-
+.checkout-main,
 .checkout-summary{
     min-width:0;
 }
 
 
-/* =========================================================
-   CARD
-========================================================= */
+/* ===== CARTES ===== */
 
 .checkout-card{
     background:#fff;
@@ -1964,9 +650,7 @@ if (
 }
 
 
-/* =========================================================
-   CHAMPS
-========================================================= */
+/* ===== CHAMPS ===== */
 
 .checkout-fields{
     display:grid;
@@ -2017,185 +701,176 @@ if (
 }
 
 
-/* =========================================================
-   PAIEMENT
-========================================================= */
+/* ===== COMMANDE VIA WHATSAPP ===== */
 
-.payment-options{
-    display:flex;
-    flex-direction:column;
-    gap:14px;
+.whatsapp-order-card{
+    padding:28px;
+    border:1px solid #f0e2e7;
+    border-radius:20px;
+    background:#fff;
 }
 
-.payment-option{
-    display:block;
-    cursor:pointer;
-}
-
-.payment-option input{
-    position:absolute;
-    opacity:0;
-    pointer-events:none;
-}
-
-.payment-option-content{
+.whatsapp-order-header{
     display:flex;
     align-items:center;
-    gap:15px;
-    padding:18px;
-    border:1.5px solid #eadfe3;
-    border-radius:16px;
-    background:#fff;
-    transition:.2s ease;
+    gap:16px;
+    margin-bottom:28px;
 }
 
-.payment-option:hover .payment-option-content{
-    border-color:#e9a7bb;
-    transform:translateY(-1px);
-}
-
-.payment-option input:checked
-+ .payment-option-content{
-    border-color:#dc4e76;
-    background:#fff8fa;
-    box-shadow:0 5px 20px rgba(220,78,118,.08);
-}
-
-.payment-option-logo{
-    width:48px;
-    height:48px;
-    flex:none;
+.whatsapp-order-icon{
+    width:58px;
+    height:58px;
+    flex-shrink:0;
     display:flex;
     align-items:center;
     justify-content:center;
-    border-radius:14px;
+    border-radius:16px;
+    background:#e7f8ed;
+    color:#20b85a;
+    font-size:30px;
 }
 
-.wave-logo{
-    background:#19b5a5;
-    color:#fff;
-    font-size:22px;
-    font-weight:800;
+.whatsapp-order-heading{
+    min-width:0;
 }
 
-.delivery-logo{
-    background:#fdf0f4;
+.whatsapp-order-heading h2{
+    margin:0 0 7px;
+    color:#30252a;
+    font-size:21px;
+    font-weight:700;
+}
+
+.whatsapp-order-heading p{
+    margin:0;
+    color:#847980;
+    font-size:14px;
+    line-height:1.6;
+}
+
+.whatsapp-order-content{
+    display:flex;
+    flex-direction:column;
+    gap:23px;
+}
+
+.whatsapp-order-item{
+    display:flex;
+    align-items:flex-start;
+    gap:14px;
+}
+
+.whatsapp-order-item-icon{
+    width:43px;
+    height:43px;
+    flex-shrink:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    border-radius:12px;
+    background:#fff0f4;
     color:#dc4e76;
-    font-size:19px;
+    font-size:18px;
 }
 
-.payment-option-text{
+.whatsapp-order-item-text{
     flex:1;
     min-width:0;
 }
 
-.payment-option-text strong{
+.whatsapp-order-item-text strong{
     display:block;
-    margin-bottom:4px;
-    color:#2d2d2d;
+    margin-bottom:6px;
+    color:#393036;
     font-size:14px;
+    font-weight:700;
 }
 
-.payment-option-text span{
+.whatsapp-order-item-text span{
     display:block;
-    color:#888;
-    font-size:12px;
-    line-height:1.5;
+    color:#857b80;
+    font-size:13px;
+    line-height:1.7;
 }
 
-.payment-option-check{
-    width:22px;
-    height:22px;
-    flex:none;
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    border:1px solid #ddd;
-    border-radius:50%;
-    color:transparent;
-    font-size:10px;
-}
-
-.payment-option input:checked
-+ .payment-option-content
-.payment-option-check{
-    border-color:#dc4e76;
-    background:#dc4e76;
-    color:#fff;
-}
-
-
-/* =========================================================
-   SECURITE
-========================================================= */
-
-.checkout-security{
+.whatsapp-order-notice{
     display:flex;
     align-items:flex-start;
-    gap:10px;
-    margin-top:20px;
-    padding:14px 15px;
+    gap:11px;
+    margin-top:26px;
+    padding:15px;
     border-radius:12px;
-    background:#faf7f8;
-    color:#777;
-    font-size:12px;
-    line-height:1.5;
+    background:#f8f7f8;
+    color:#7b7377;
+    font-size:13px;
+    line-height:1.7;
 }
 
-.checkout-security i{
-    margin-top:2px;
+.whatsapp-order-notice > i{
+    flex-shrink:0;
+    margin-top:3px;
     color:#dc4e76;
+    font-size:17px;
 }
 
 
-/* =========================================================
-   BOUTON
-========================================================= */
+/* ===== BOUTON WHATSAPP ===== */
 
-.checkout-submit{
+.whatsapp-order-submit{
+    position:relative;
     width:100%;
-    min-height:55px;
-    border:0;
-    border-radius:14px;
+    min-height:58px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:12px;
+    padding:15px 20px;
+    border:none;
+    border-radius:13px;
     background:#dc4e76;
     color:#fff;
-    cursor:pointer;
     font-family:inherit;
-    font-size:15px;
+    font-size:16px;
     font-weight:700;
+    cursor:pointer;
     box-shadow:0 10px 25px rgba(220,78,118,.2);
-    transition:.2s ease;
+    transition:background .25s ease, transform .25s ease, box-shadow .25s ease;
 }
 
-.checkout-submit:hover{
+.whatsapp-order-submit > i:first-child{
+    font-size:24px;
+}
+
+.whatsapp-order-arrow{
+    position:absolute;
+    right:20px;
+    font-size:15px;
+}
+
+.whatsapp-order-submit:hover{
     background:#f22b63;
-    transform:translateY(-1px);
+    box-shadow:0 12px 28px rgba(220,78,118,.3);
+    transform:translateY(-2px);
 }
 
-.button-wave{
-    display:inline-flex;
+.whatsapp-order-submit:active{
+    transform:translateY(0);
+}
+
+.whatsapp-order-footer{
+    display:flex;
     align-items:center;
     justify-content:center;
-    gap:8px;
+    gap:7px;
+    margin:14px 0 0;
+    color:#8d8288;
+    font-size:12px;
+    line-height:1.6;
+    text-align:center;
 }
 
-.button-delivery{
-    display:none;
-}
-
-.checkout-main:has(
-    input[name="paiement"][value="livraison"]:checked
-) .button-wave{
-    display:none;
-}
-
-.checkout-main:has(
-    input[name="paiement"][value="livraison"]:checked
-) .button-delivery{
-    display:inline-flex;
-    align-items:center;
-    justify-content:center;
-    gap:8px;
+.whatsapp-order-footer i{
+    color:#20a653;
 }
 
 .checkout-back{
@@ -2214,9 +889,7 @@ if (
 }
 
 
-/* =========================================================
-   RESUME
-========================================================= */
+/* ===== RÉSUMÉ ===== */
 
 .summary-card{
     position:sticky;
@@ -2343,9 +1016,7 @@ if (
 }
 
 
-/* =========================================================
-   ERREUR FORMULAIRE
-========================================================= */
+/* ===== ERREUR ===== */
 
 .checkout-error{
     display:flex;
@@ -2362,138 +1033,7 @@ if (
 }
 
 
-/* =========================================================
-   RESULTAT
-========================================================= */
-
-.checkout-result{
-    max-width:700px;
-    margin:30px auto 0;
-    padding:55px 35px;
-    text-align:center;
-    background:#fff;
-    border:1px solid #f0e4e8;
-    border-radius:25px;
-    box-shadow:0 15px 45px rgba(70,30,45,.07);
-}
-
-.result-icon{
-    width:78px;
-    height:78px;
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    margin:0 auto 22px;
-    border-radius:50%;
-    font-size:30px;
-}
-
-.success-result-icon{
-    background:#eafaf4;
-    color:#20a875;
-}
-
-.delivery-result-icon{
-    background:#fdf0f4;
-    color:#dc4e76;
-}
-
-.pending-result-icon{
-    background:#fff8e8;
-    color:#d59624;
-}
-
-.error-result-icon{
-    background:#fff0f0;
-    color:#d94b4b;
-}
-
-.checkout-result h1{
-    margin:0 0 15px;
-    color:#2b2b2b;
-    font-size:31px;
-}
-
-.checkout-result p{
-    max-width:520px;
-    margin:8px auto;
-    color:#777;
-    font-size:14px;
-    line-height:1.6;
-}
-
-.checkout-result p strong{
-    color:#333;
-}
-
-.result-reference{
-    display:flex;
-    flex-direction:column;
-    gap:5px;
-    margin:25px auto 0;
-    padding:15px 20px;
-    max-width:400px;
-    border-radius:12px;
-    background:#faf7f8;
-}
-
-.result-reference span{
-    color:#999;
-    font-size:11px;
-}
-
-.result-reference strong{
-    color:#333;
-    font-size:13px;
-    word-break:break-word;
-}
-
-.result-actions{
-    display:flex;
-    justify-content:center;
-    flex-wrap:wrap;
-    gap:12px;
-    margin-top:30px;
-}
-
-.result-primary-button,
-.result-secondary-button{
-    display:inline-flex;
-    align-items:center;
-    justify-content:center;
-    gap:8px;
-    min-height:48px;
-    padding:0 22px;
-    border-radius:12px;
-    text-decoration:none;
-    font-size:13px;
-    font-weight:600;
-}
-
-.result-primary-button{
-    background:#dc4e76;
-    color:#fff;
-}
-
-.result-primary-button:hover{
-    background:#f22b63;
-}
-
-.result-secondary-button{
-    border:1px solid #eadfe3;
-    color:#555;
-    background:#fff;
-}
-
-.result-secondary-button:hover{
-    border-color:#dc4e76;
-    color:#dc4e76;
-}
-
-
-/* =========================================================
-   TABLETTE
-========================================================= */
+/* ===== TABLETTE ===== */
 
 @media(max-width:1000px){
 
@@ -2511,9 +1051,7 @@ if (
 }
 
 
-/* =========================================================
-   MOBILE
-========================================================= */
+/* ===== MOBILE ===== */
 
 @media(max-width:650px){
 
@@ -2555,32 +1093,77 @@ if (
         font-size:12px;
     }
 
-    .payment-option-content{
-        padding:14px;
+    .whatsapp-order-card{
+        padding:21px 17px;
+        border-radius:16px;
     }
 
-    .payment-option-logo{
-        width:43px;
-        height:43px;
+    .whatsapp-order-header{
+        gap:12px;
+        margin-bottom:23px;
     }
 
-    .payment-option-text span{
+    .whatsapp-order-icon{
+        width:49px;
+        height:49px;
+        border-radius:13px;
+        font-size:25px;
+    }
+
+    .whatsapp-order-heading h2{
+        font-size:18px;
+    }
+
+    .whatsapp-order-heading p{
+        font-size:13px;
+    }
+
+    .whatsapp-order-content{
+        gap:20px;
+    }
+
+    .whatsapp-order-item{
+        gap:11px;
+    }
+
+    .whatsapp-order-item-icon{
+        width:38px;
+        height:38px;
+        font-size:16px;
+    }
+
+    .whatsapp-order-item-text strong{
+        font-size:13px;
+    }
+
+    .whatsapp-order-item-text span{
+        font-size:12px;
+    }
+
+    .whatsapp-order-notice{
+        margin-top:22px;
+        padding:13px;
+        font-size:12px;
+    }
+
+    .whatsapp-order-submit{
+        min-height:54px;
+        gap:9px;
+        padding:13px;
+        font-size:14px;
+    }
+
+    .whatsapp-order-submit > i:first-child{
+        font-size:22px;
+    }
+
+    .whatsapp-order-footer{
         font-size:11px;
-    }
-
-    .checkout-result{
-        padding:40px 20px;
-    }
-
-    .checkout-result h1{
-        font-size:26px;
     }
 }
 
 
-/* =========================================================
-   PETIT MOBILE
-========================================================= */
+/* ===== PETIT MOBILE ===== */
 
 @media(max-width:420px){
 
@@ -2597,22 +1180,26 @@ if (
         padding:18px 15px;
     }
 
-    .payment-option-content{
-        gap:10px;
+    .whatsapp-order-card{
+        padding:17px 13px;
     }
 
-    .payment-option-logo{
-        width:40px;
-        height:40px;
-        border-radius:11px;
+    .whatsapp-order-header{
+        align-items:flex-start;
     }
 
-    .payment-option-text strong{
-        font-size:12px;
+    .whatsapp-order-heading h2{
+        font-size:16px;
     }
 
-    .payment-option-text span{
-        font-size:10px;
+    .whatsapp-order-icon{
+        width:43px;
+        height:43px;
+        font-size:22px;
+    }
+
+    .whatsapp-order-submit{
+        font-size:13px;
     }
 
     .summary-product-image{
@@ -2623,7 +1210,6 @@ if (
     .summary-product-price{
         font-size:11px;
     }
-
 }
 
 </style>

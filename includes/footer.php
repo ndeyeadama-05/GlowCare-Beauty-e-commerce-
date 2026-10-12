@@ -91,7 +91,7 @@
 
 
             <p>
-
+    
                 <span class="footer-contact-icon">
                     ☎
                 </span>
@@ -132,7 +132,7 @@
 
 
             <a
-                href="https://wa.me/221773369605"
+                href="https://wa.me/221788729218"
                 target="_blank"
                 rel="noopener"
             >
