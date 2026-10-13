@@ -409,7 +409,7 @@ include __DIR__ . '/includes/header.php';
         >
 
             <img
-                src="<?= BASE_URL ?>/assets/images/Section-corp.png"
+                src="<?=BASE_URL?>/assets/images/Section-corp.png"
                 alt="Corps"
             >
 
