@@ -1,11 +1,50 @@
 <?php
 
 require_once __DIR__ . '/../vendor/autoload.php';
-
+ 
 $dotenv = Dotenv\Dotenv::createImmutable(__DIR__ . '/..');
-$dotenv->load();
+$dotenv->safeLoad();
+
+ 
+/* =========================================================
+   FUSEAU HORAIRE
+========================================================= */
+ 
+date_default_timezone_set('Africa/Dakar');
+
+/* =========================================================
+   ERREURS : affichées seulement en local
+========================================================= */
+ 
+$appEnv = $_ENV['APP_ENV'] ?? 'production';
+ 
+ini_set('display_errors', $appEnv === 'local' ? '1' : '0');
+ini_set('log_errors', '1');
+error_reporting(E_ALL);
 
 
+ 
+if (!defined('WHATSAPP_NUMBER')) {
+    define('WHATSAPP_NUMBER', preg_replace('/\D/', '', $_ENV['WHATSAPP_NUMBER'] ?? ''));
+}
+
+/* =========================================================
+   COOKIE DE SESSION SÉCURISÉ
+   (appliqué si la session n'est pas encore démarrée)
+========================================================= */
+ 
+if (session_status() === PHP_SESSION_NONE) {
+ 
+    $https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+ 
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path'     => '/',
+        'secure'   => $https,
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+}
 /* =========================================================
    URL DE BASE DU SITE
 ========================================================= */

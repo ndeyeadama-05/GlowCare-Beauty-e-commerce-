@@ -1,10 +1,10 @@
+
 <?php
 
 session_start();
 
 require '../config/database.php';
 require 'auth.php';
-
 
 /* =========================================================
    CONFIGURATION
@@ -14,28 +14,42 @@ $pageTitle = "Commandes";
 
 $statutsAutorises = [
     'En attente',
-    'Payée',
+    'Confirmée',
+    'En préparation',
     'Expédiée',
     'Livrée',
     'Annulée'
 ];
 
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+
+$csrfToken = $_SESSION['csrf_token'];
 
 /* =========================================================
-   MODIFIER LE STATUT
+   MODIFIER LE STATUT DE LA COMMANDE
 ========================================================= */
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    $commande_id = $_POST['commande_id'] ?? 0;
+    $commandeId = $_POST['commande_id'] ?? 0;
     $statut = $_POST['statut'] ?? '';
+    $tokenRecu = $_POST['csrf_token'] ?? '';
 
     if (
-        is_numeric($commande_id) &&
-        (int) $commande_id > 0 &&
+        !is_string($tokenRecu) ||
+        !hash_equals($csrfToken, $tokenRecu)
+    ) {
+        http_response_code(403);
+        exit('Requête refusée. Rechargez la page et réessayez.');
+    }
+
+    if (
+        is_numeric($commandeId) &&
+        (int) $commandeId > 0 &&
         in_array($statut, $statutsAutorises, true)
     ) {
-
         $stmt = $pdo->prepare("
             UPDATE commandes
             SET statut = ?
@@ -44,17 +58,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $stmt->execute([
             $statut,
-            (int) $commande_id
+            (int) $commandeId
         ]);
     }
 
-    header("Location: commandes.php");
+    header('Location: commandes.php');
     exit;
 }
 
-
 /* =========================================================
-   RECHERCHE
+   RECHERCHE ET FILTRES
 ========================================================= */
 
 $recherche = trim($_GET['recherche'] ?? '');
@@ -62,7 +75,6 @@ $filtreStatut = $_GET['statut'] ?? '';
 
 $where = [];
 $params = [];
-
 
 if ($recherche !== '') {
 
@@ -83,84 +95,208 @@ if ($recherche !== '') {
     $params[] = $search;
 }
 
-
 if (
     $filtreStatut !== '' &&
     in_array($filtreStatut, $statutsAutorises, true)
 ) {
 
-    $where[] = "commandes.statut = ?";
+    /*
+     * Compatibilité avec les anciennes commandes :
+     * l'ancien statut « Payée » est affiché comme
+     * « Confirmée » dans le suivi de la commande.
+     */
 
-    $params[] = $filtreStatut;
+    if ($filtreStatut === 'Confirmée') {
+
+        $where[] = "
+            commandes.statut IN ('Confirmée', 'Payée')
+        ";
+
+    } else {
+
+        $where[] = 'commandes.statut = ?';
+        $params[] = $filtreStatut;
+    }
 }
 
-
 /* =========================================================
-   RÉCUPÉRER LES COMMANDES
+   RÉCUPÉRER LES COMMANDES ET LE STATUT DU PAIEMENT
 ========================================================= */
 
 $sql = "
     SELECT
         commandes.id,
         commandes.total,
-        commandes.statut,
+
+        CASE
+            WHEN commandes.statut = 'Payée'
+                THEN 'Confirmée'
+            ELSE commandes.statut
+        END AS statut,
+
         commandes.mode_paiement,
         commandes.created_at,
+
         clients.nom,
         clients.telephone,
-        clients.email
+        clients.email,
+
+        COALESCE(
+            paiements_resume.statut_paiement,
+            'Non payé'
+        ) AS statut_paiement
 
     FROM commandes
 
     LEFT JOIN clients
         ON commandes.client_id = clients.id
+
+    LEFT JOIN (
+        SELECT
+            commande_id,
+
+            CASE
+                WHEN SUM(
+                    CASE
+                        WHEN LOWER(statut) IN (
+                            'payé',
+                            'payée',
+                            'paid',
+                            'success',
+                            'payé avec succès'
+                        )
+                        THEN 1
+                        ELSE 0
+                    END
+                ) > 0
+                    THEN 'Payé'
+
+                WHEN COUNT(*) > 0
+                    THEN 'En attente'
+
+                ELSE 'Non payé'
+            END AS statut_paiement
+
+        FROM paiements
+
+        GROUP BY commande_id
+
+    ) AS paiements_resume
+        ON paiements_resume.commande_id = commandes.id
 ";
 
-
 if (!empty($where)) {
-
-    $sql .= " WHERE " . implode(" AND ", $where);
-
+    $sql .= ' WHERE ' . implode(' AND ', $where);
 }
-
 
 $sql .= "
     ORDER BY commandes.created_at DESC
 ";
 
-
 $stmt = $pdo->prepare($sql);
-
 $stmt->execute($params);
 
 $commandes = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-
 /* =========================================================
-   STATISTIQUES
+   STATISTIQUES DES COMMANDES ET DES PAIEMENTS
 ========================================================= */
 
 $stmt = $pdo->query("
     SELECT
         COUNT(*) AS total,
-        COALESCE(SUM(total), 0) AS chiffre_affaires,
-        SUM(statut = 'En attente') AS attente,
-        SUM(statut = 'Payée') AS payees,
-        SUM(statut = 'Expédiée') AS expediees,
-        SUM(statut = 'Livrée') AS livrees,
-        SUM(statut = 'Annulée') AS annulees
+
+        SUM(
+            CASE
+                WHEN statut = 'En attente' THEN 1
+                ELSE 0
+            END
+        ) AS attente,
+
+        SUM(
+            CASE
+                WHEN statut = 'Expédiée' THEN 1
+                ELSE 0
+            END
+        ) AS expediees,
+
+        SUM(
+            CASE
+                WHEN statut = 'Livrée' THEN 1
+                ELSE 0
+            END
+        ) AS livrees,
+
+        SUM(
+            CASE
+                WHEN statut = 'Annulée' THEN 1
+                ELSE 0
+            END
+        ) AS annulees
+
     FROM commandes
 ");
 
 $stats = $stmt->fetch(PDO::FETCH_ASSOC);
 
 $totalCommandes = (int) ($stats['total'] ?? 0);
-$chiffreAffaires = (float) ($stats['chiffre_affaires'] ?? 0);
 $commandesAttente = (int) ($stats['attente'] ?? 0);
-$commandesPayees = (int) ($stats['payees'] ?? 0);
 $commandesLivrees = (int) ($stats['livrees'] ?? 0);
 $commandesAnnulees = (int) ($stats['annulees'] ?? 0);
 
+/*
+ * Le chiffre d'affaires et le nombre de commandes payées
+ * sont calculés depuis la table paiements.
+ *
+ * Une commande n'est pas considérée comme payée simplement
+ * parce qu'elle a été confirmée ou livrée.
+ */
+
+$stmt = $pdo->query("
+    SELECT
+        COALESCE(
+            SUM(
+                CASE
+                    WHEN LOWER(statut) IN (
+                        'payé',
+                        'payée',
+                        'paid',
+                        'success',
+                        'payé avec succès'
+                    )
+                    THEN montant
+                    ELSE 0
+                END
+            ),
+            0
+        ) AS chiffre_affaires,
+
+        COUNT(
+            DISTINCT CASE
+                WHEN LOWER(statut) IN (
+                    'payé',
+                    'payée',
+                    'paid',
+                    'success',
+                    'payé avec succès'
+                )
+                THEN commande_id
+                ELSE NULL
+            END
+        ) AS commandes_payees
+
+    FROM paiements
+");
+
+$statsPaiements = $stmt->fetch(PDO::FETCH_ASSOC);
+
+$chiffreAffaires = (float) (
+    $statsPaiements['chiffre_affaires'] ?? 0
+);
+
+$commandesPayees = (int) (
+    $statsPaiements['commandes_payees'] ?? 0
+);
 
 /* =========================================================
    FONCTIONS D'AFFICHAGE
@@ -170,8 +306,11 @@ function statutClasse($statut)
 {
     switch ($statut) {
 
-        case 'Payée':
-            return 'status-success';
+        case 'Confirmée':
+            return 'status-info';
+
+        case 'En préparation':
+            return 'status-info';
 
         case 'Expédiée':
             return 'status-info';
@@ -188,13 +327,15 @@ function statutClasse($statut)
     }
 }
 
-
 function statutIcone($statut)
 {
     switch ($statut) {
 
-        case 'Payée':
+        case 'Confirmée':
             return 'fa-circle-check';
+
+        case 'En préparation':
+            return 'fa-box';
 
         case 'Expédiée':
             return 'fa-truck-fast';
@@ -211,6 +352,37 @@ function statutIcone($statut)
     }
 }
 
+function paiementClasse($statut)
+{
+    switch ($statut) {
+
+        case 'Payé':
+            return 'status-success';
+
+        case 'En attente':
+            return 'status-warning';
+
+        case 'Non payé':
+        default:
+            return 'status-danger';
+    }
+}
+
+function paiementIcone($statut)
+{
+    switch ($statut) {
+
+        case 'Payé':
+            return 'fa-circle-check';
+
+        case 'En attente':
+            return 'fa-clock';
+
+        case 'Non payé':
+        default:
+            return 'fa-circle-xmark';
+    }
+}
 
 function modePaiementLabel($mode)
 {
@@ -218,6 +390,9 @@ function modePaiementLabel($mode)
 
         case 'wave':
             return 'Wave';
+
+        case 'whatsapp':
+            return 'À convenir sur WhatsApp';
 
         case 'livraison':
         case 'paiement_livraison':
@@ -229,13 +404,15 @@ function modePaiementLabel($mode)
     }
 }
 
-
 function modePaiementIcone($mode)
 {
     switch ($mode) {
 
         case 'wave':
             return 'fa-mobile-screen-button';
+
+        case 'whatsapp':
+            return 'fa-brands fa-whatsapp';
 
         case 'livraison':
         case 'paiement_livraison':
@@ -261,9 +438,7 @@ function modePaiementIcone($mode)
         content="width=device-width, initial-scale=1.0"
     >
 
-    <title>
-        Commandes — GlowCare Beauty
-    </title>
+    <title>Commandes — GlowCare Beauty</title>
 
     <link
         rel="stylesheet"
@@ -277,51 +452,30 @@ function modePaiementIcone($mode)
 
 </head>
 
-
 <body>
 
 <div class="admin-container">
 
-
-    <!-- =====================================================
-         SIDEBAR
-    ====================================================== -->
-
     <?php require __DIR__ . '/includes/sidebar.php'; ?>
-
-
-    <!-- =====================================================
-         CONTENU PRINCIPAL
-    ====================================================== -->
 
     <main class="admin-main">
 
-
         <?php require __DIR__ . '/includes/topbar.php'; ?>
-
 
         <section class="admin-content">
 
-
-            <!-- =================================================
-                 EN-TÊTE
-            ================================================== -->
+            <!-- EN-TÊTE -->
 
             <div class="dashboard-welcome">
 
                 <div class="dashboard-welcome-content">
 
                     <span class="dashboard-welcome-badge">
-
                         <i class="fa-solid fa-bag-shopping"></i>
-
                         Gestion des ventes
-
                     </span>
 
-                    <h1>
-                        Vos commandes
-                    </h1>
+                    <h1>Vos commandes</h1>
 
                     <p>
                         Suivez les commandes de vos clientes,
@@ -331,129 +485,79 @@ function modePaiementIcone($mode)
 
                 </div>
 
-
-                
-
             </div>
 
-
-            <!-- =================================================
-                 STATISTIQUES
-            ================================================== -->
+            <!-- STATISTIQUES -->
 
             <div class="dashboard-stats">
 
-
-                <!-- TOTAL -->
-
                 <div class="dashboard-stat-card">
 
                     <div class="dashboard-stat-icon">
-
                         <i class="fa-solid fa-bag-shopping"></i>
-
                     </div>
 
                     <div class="dashboard-stat-content">
 
-                        <span>
-                            Total commandes
-                        </span>
+                        <span>Total commandes</span>
 
-                        <strong>
-                            <?= $totalCommandes; ?>
-                        </strong>
+                        <strong><?= $totalCommandes; ?></strong>
 
-                        <small>
-                            Toutes les commandes
-                        </small>
+                        <small>Toutes les commandes</small>
 
                     </div>
 
                 </div>
 
-
-                <!-- EN ATTENTE -->
-
                 <div class="dashboard-stat-card">
 
                     <div class="dashboard-stat-icon">
-
                         <i class="fa-solid fa-clock"></i>
-
                     </div>
 
                     <div class="dashboard-stat-content">
 
-                        <span>
-                            En attente
-                        </span>
+                        <span>En attente</span>
 
-                        <strong>
-                            <?= $commandesAttente; ?>
-                        </strong>
+                        <strong><?= $commandesAttente; ?></strong>
 
-                        <small>
-                            À traiter
-                        </small>
+                        <small>À traiter</small>
 
                     </div>
 
                 </div>
 
-
-                <!-- PAYÉES -->
-
                 <div class="dashboard-stat-card">
 
                     <div class="dashboard-stat-icon">
-
                         <i class="fa-solid fa-circle-check"></i>
-
                     </div>
 
                     <div class="dashboard-stat-content">
 
-                        <span>
-                            Payées
-                        </span>
+                        <span>Commandes payées</span>
 
-                        <strong>
-                            <?= $commandesPayees; ?>
-                        </strong>
+                        <strong><?= $commandesPayees; ?></strong>
 
-                        <small>
-                            Paiements confirmés
-                        </small>
+                        <small>Paiements enregistrés comme payés</small>
 
                     </div>
 
                 </div>
 
-
-                <!-- LIVRÉES -->
-
                 <div class="dashboard-stat-card">
 
                     <div class="dashboard-stat-icon">
-
                         <i class="fa-solid fa-truck-fast"></i>
-
                     </div>
 
                     <div class="dashboard-stat-content">
 
-                        <span>
-                            Livrées
-                        </span>
+                        <span>Livrées</span>
 
-                        <strong>
-                            <?= $commandesLivrees; ?>
-                        </strong>
+                        <strong><?= $commandesLivrees; ?></strong>
 
-                        <small>
-                            Commandes terminées
-                        </small>
+                        <small>Commandes terminées</small>
 
                     </div>
 
@@ -461,26 +565,19 @@ function modePaiementIcone($mode)
 
             </div>
 
-
-            <!-- =================================================
-                 CHIFFRE AFFAIRES
-            ================================================== -->
+            <!-- CHIFFRE D'AFFAIRES -->
 
             <section class="admin-section orders-revenue-card">
 
                 <div class="orders-revenue-content">
 
                     <div class="orders-revenue-icon">
-
                         <i class="fa-solid fa-chart-line"></i>
-
                     </div>
 
                     <div>
 
-                        <span>
-                            Montant total des commandes
-                        </span>
+                        <span>Montant des paiements confirmés</span>
 
                         <strong>
                             <?= number_format(
@@ -496,33 +593,23 @@ function modePaiementIcone($mode)
 
                 </div>
 
-
                 <div class="orders-revenue-details">
 
                     <span>
-
                         <i class="fa-solid fa-circle-check"></i>
-
-                        <?= $commandesPayees; ?> payée(s)
-
+                        <?= $commandesPayees; ?> commande(s) payée(s)
                     </span>
 
                     <span>
-
                         <i class="fa-solid fa-box"></i>
-
                         <?= $commandesLivrees; ?> livrée(s)
-
                     </span>
 
                     <?php if ($commandesAnnulees > 0): ?>
 
                         <span>
-
                             <i class="fa-solid fa-circle-xmark"></i>
-
                             <?= $commandesAnnulees; ?> annulée(s)
-
                         </span>
 
                     <?php endif; ?>
@@ -531,10 +618,7 @@ function modePaiementIcone($mode)
 
             </section>
 
-
-            <!-- =================================================
-                 FILTRES
-            ================================================== -->
+            <!-- FILTRES -->
 
             <section class="admin-section">
 
@@ -546,9 +630,7 @@ function modePaiementIcone($mode)
                             Recherche
                         </span>
 
-                        <h2>
-                            Trouver une commande
-                        </h2>
+                        <h2>Trouver une commande</h2>
 
                         <p>
                             Recherchez rapidement une commande ou
@@ -558,13 +640,10 @@ function modePaiementIcone($mode)
                     </div>
 
                     <div class="admin-section-icon">
-
                         <i class="fa-solid fa-filter"></i>
-
                     </div>
 
                 </div>
-
 
                 <form
                     method="GET"
@@ -579,49 +658,53 @@ function modePaiementIcone($mode)
                         <input
                             type="search"
                             name="recherche"
-                            value="<?= htmlspecialchars($recherche); ?>"
+                            value="<?= htmlspecialchars(
+                                $recherche,
+                                ENT_QUOTES,
+                                'UTF-8'
+                            ); ?>"
                             placeholder="N° commande, nom, téléphone ou email..."
                         >
 
                     </div>
-
 
                     <select
                         name="statut"
                         class="admin-filter-select"
                     >
 
-                        <option value="">
-                            Tous les statuts
-                        </option>
+                        <option value="">Tous les statuts</option>
 
-                        <?php foreach ($statutsAutorises as $statut): ?>
+                        <?php foreach ($statutsAutorises as $statutOption): ?>
 
                             <option
-                                value="<?= htmlspecialchars($statut); ?>"
-                                <?= $filtreStatut === $statut
+                                value="<?= htmlspecialchars(
+                                    $statutOption,
+                                    ENT_QUOTES,
+                                    'UTF-8'
+                                ); ?>"
+                                <?= $filtreStatut === $statutOption
                                     ? 'selected'
                                     : ''; ?>
                             >
-                                <?= htmlspecialchars($statut); ?>
+                                <?= htmlspecialchars(
+                                    $statutOption,
+                                    ENT_QUOTES,
+                                    'UTF-8'
+                                ); ?>
                             </option>
 
                         <?php endforeach; ?>
 
                     </select>
 
-
                     <button
                         type="submit"
                         class="admin-btn admin-btn-primary"
                     >
-
                         <i class="fa-solid fa-filter"></i>
-
                         Filtrer
-
                     </button>
-
 
                     <?php if ($recherche !== '' || $filtreStatut !== ''): ?>
 
@@ -629,11 +712,8 @@ function modePaiementIcone($mode)
                             href="commandes.php"
                             class="admin-btn admin-btn-light"
                         >
-
                             <i class="fa-solid fa-rotate-left"></i>
-
                             Réinitialiser
-
                         </a>
 
                     <?php endif; ?>
@@ -642,13 +722,9 @@ function modePaiementIcone($mode)
 
             </section>
 
-
-            <!-- =================================================
-                 LISTE DES COMMANDES
-            ================================================== -->
+            <!-- LISTE DES COMMANDES -->
 
             <section class="admin-section">
-
 
                 <div class="admin-section-header">
 
@@ -658,50 +734,31 @@ function modePaiementIcone($mode)
                             Commandes
                         </span>
 
-                        <h2>
-                            Liste des commandes
-                        </h2>
+                        <h2>Liste des commandes</h2>
 
                         <p>
-
                             <?= count($commandes); ?>
-
                             résultat<?= count($commandes) > 1 ? 's' : ''; ?>
-
                             affiché<?= count($commandes) > 1 ? 's' : ''; ?>
-
                         </p>
 
                     </div>
 
-
                     <div class="admin-section-icon">
-
                         <i class="fa-solid fa-list-check"></i>
-
                     </div>
 
                 </div>
 
-
                 <?php if (empty($commandes)): ?>
-
-
-                    <!-- =================================================
-                         AUCUNE COMMANDE
-                    ================================================== -->
 
                     <div class="admin-empty-state">
 
                         <div class="admin-empty-icon">
-
                             <i class="fa-solid fa-bag-shopping"></i>
-
                         </div>
 
-                        <h3>
-                            Aucune commande trouvée
-                        </h3>
+                        <h3>Aucune commande trouvée</h3>
 
                         <?php if ($recherche !== '' || $filtreStatut !== ''): ?>
 
@@ -714,11 +771,8 @@ function modePaiementIcone($mode)
                                 href="commandes.php"
                                 class="admin-btn admin-btn-primary"
                             >
-
                                 <i class="fa-solid fa-rotate-left"></i>
-
                                 Voir toutes les commandes
-
                             </a>
 
                         <?php else: ?>
@@ -732,13 +786,7 @@ function modePaiementIcone($mode)
 
                     </div>
 
-
                 <?php else: ?>
-
-
-                    <!-- =================================================
-                         TABLEAU
-                    ================================================== -->
 
                     <div class="admin-table-wrapper">
 
@@ -747,82 +795,57 @@ function modePaiementIcone($mode)
                             <thead>
 
                                 <tr>
-
-                                    <th>
-                                        Commande
-                                    </th>
-
-                                    <th>
-                                        Cliente
-                                    </th>
-
-                                    <th>
-                                        Total
-                                    </th>
-
-                                    <th>
-                                        Paiement
-                                    </th>
-
-                                    <th>
-                                        Statut
-                                    </th>
-
-                                    <th>
-                                        Date
-                                    </th>
-
-                                    <th>
-                                        Action
-                                    </th>
-
+                                    <th>Commande</th>
+                                    <th>Cliente</th>
+                                    <th>Total</th>
+                                    <th>Paiement</th>
+                                    <th>Statut commande</th>
+                                    <th>Date</th>
+                                    <th>Action</th>
                                 </tr>
 
                             </thead>
 
-
                             <tbody>
-
 
                                 <?php foreach ($commandes as $commande): ?>
 
-
                                     <?php
 
-                                    $statut = $commande['statut'] ?? 'En attente';
+                                    $statut = $commande['statut']
+                                        ?? 'En attente';
 
                                     $classeStatut = statutClasse($statut);
-
                                     $iconeStatut = statutIcone($statut);
 
-                                    $modePaiement =
-                                        modePaiementLabel(
-                                            $commande['mode_paiement']
-                                        );
+                                    $mode = $commande['mode_paiement'] ?? '';
 
-                                    $iconePaiement =
-                                        modePaiementIcone(
-                                            $commande['mode_paiement']
-                                        );
+                                    $modeLabel = modePaiementLabel($mode);
+                                    $modeIcone = modePaiementIcone($mode);
+
+                                    $statutPaiement = $commande['statut_paiement']
+                                        ?? 'Non payé';
+
+                                    $classePaiement = paiementClasse(
+                                        $statutPaiement
+                                    );
+
+                                    $iconePaiement = paiementIcone(
+                                        $statutPaiement
+                                    );
 
                                     ?>
 
-
                                     <tr>
 
-
-                                        <!-- =================================
-                                             NUMÉRO
-                                        ================================== -->
+                                        <!-- NUMÉRO -->
 
                                         <td>
 
                                             <div class="order-number">
 
                                                 <span class="order-number-icon">
-
                                                     <i class="fa-solid fa-receipt"></i>
-
                                                 </span>
 
                                                 <div>
@@ -831,9 +854,7 @@ function modePaiementIcone($mode)
                                                         #<?= (int) $commande['id']; ?>
                                                     </strong>
 
-                                                    <small>
-                                                        Commande
-                                                    </small>
+                                                    <small>Commande</small>
 
                                                 </div>
 
@@ -841,10 +862,7 @@ function modePaiementIcone($mode)
 
                                         </td>
 
-
-                                        <!-- =================================
-                                             CLIENT
-                                        ================================== -->
+                                        <!-- CLIENTE -->
 
                                         <td>
 
@@ -852,13 +870,18 @@ function modePaiementIcone($mode)
 
                                                 <div class="order-client-avatar">
 
-                                                    <?= strtoupper(
-                                                        mb_substr(
-                                                            $commande['nom']
-                                                                ?? 'C',
-                                                            0,
-                                                            1
-                                                        )
+                                                    <?= htmlspecialchars(
+                                                        mb_strtoupper(
+                                                            mb_substr(
+                                                                $commande['nom'] ?? 'C',
+                                                                0,
+                                                                1,
+                                                                'UTF-8'
+                                                            ),
+                                                            'UTF-8'
+                                                        ),
+                                                        ENT_QUOTES,
+                                                        'UTF-8'
                                                     ); ?>
 
                                                 </div>
@@ -866,24 +889,23 @@ function modePaiementIcone($mode)
                                                 <div>
 
                                                     <strong>
-
                                                         <?= htmlspecialchars(
                                                             $commande['nom']
-                                                                ?? 'Client inconnu'
+                                                                ?? 'Client inconnu',
+                                                            ENT_QUOTES,
+                                                            'UTF-8'
                                                         ); ?>
-
                                                     </strong>
 
                                                     <?php if (!empty($commande['telephone'])): ?>
 
                                                         <small>
-
                                                             <i class="fa-solid fa-phone"></i>
-
                                                             <?= htmlspecialchars(
-                                                                $commande['telephone']
+                                                                $commande['telephone'],
+                                                                ENT_QUOTES,
+                                                                'UTF-8'
                                                             ); ?>
-
                                                         </small>
 
                                                     <?php endif; ?>
@@ -894,36 +916,27 @@ function modePaiementIcone($mode)
 
                                         </td>
 
-
-                                        <!-- =================================
-                                             TOTAL
-                                        ================================== -->
+                                        <!-- TOTAL -->
 
                                         <td>
 
                                             <div class="order-total">
 
                                                 <strong>
-
                                                     <?= number_format(
-                                                        $commande['total'],
+                                                        (float) $commande['total'],
                                                         0,
                                                         ',',
                                                         ' '
                                                     ); ?>
-
                                                     FCFA
-
                                                 </strong>
 
                                             </div>
 
                                         </td>
 
-
-                                        <!-- =================================
-                                             PAIEMENT
-                                        ================================== -->
+                                        <!-- PAIEMENT -->
 
                                         <td>
 
@@ -931,14 +944,34 @@ function modePaiementIcone($mode)
 
                                                 <span class="payment-method-icon">
 
-                                                    <i class="fa-solid <?= $iconePaiement; ?>"></i>
+                                                    <i class="<?= htmlspecialchars(
+                                                        $modeIcone,
+                                                        ENT_QUOTES,
+                                                        'UTF-8'
+                                                    ); ?>"></i>
 
                                                 </span>
 
                                                 <span>
+                                                    <?= htmlspecialchars(
+                                                        $modeLabel,
+                                                        ENT_QUOTES,
+                                                        'UTF-8'
+                                                    ); ?>
+                                                </span>
+
+                                            </div>
+
+                                            <div style="margin-top: 8px;">
+
+                                                <span class="admin-status <?= $classePaiement; ?>">
+
+                                                    <i class="fa-solid <?= $iconePaiement; ?>"></i>
 
                                                     <?= htmlspecialchars(
-                                                        $modePaiement
+                                                        $statutPaiement,
+                                                        ENT_QUOTES,
+                                                        'UTF-8'
                                                     ); ?>
 
                                                 </span>
@@ -947,10 +980,7 @@ function modePaiementIcone($mode)
 
                                         </td>
 
-
-                                        <!-- =================================
-                                             STATUT
-                                        ================================== -->
+                                        <!-- STATUT DE LA COMMANDE -->
 
                                         <td>
 
@@ -962,40 +992,58 @@ function modePaiementIcone($mode)
 
                                                 <input
                                                     type="hidden"
+                                                    name="csrf_token"
+                                                    value="<?= htmlspecialchars(
+                                                        $csrfToken,
+                                                        ENT_QUOTES,
+                                                        'UTF-8'
+                                                    ); ?>"
+                                                >
+
+                                                <input
+                                                    type="hidden"
                                                     name="commande_id"
                                                     value="<?= (int) $commande['id']; ?>"
                                                 >
 
-
                                                 <div class="status-control">
 
-                                                    <span
-                                                        class="admin-status <?= $classeStatut; ?>"
-                                                    >
+                                                    <span class="admin-status <?= $classeStatut; ?>">
 
                                                         <i class="fa-solid <?= $iconeStatut; ?>"></i>
 
-                                                        <?= htmlspecialchars($statut); ?>
+                                                        <?= htmlspecialchars(
+                                                            $statut,
+                                                            ENT_QUOTES,
+                                                            'UTF-8'
+                                                        ); ?>
 
                                                     </span>
-
 
                                                     <select
                                                         name="statut"
                                                         class="status-select"
                                                         onchange="this.form.submit()"
-                                                        aria-label="Modifier le statut"
+                                                        aria-label="Modifier le statut de la commande"
                                                     >
 
                                                         <?php foreach ($statutsAutorises as $statutOption): ?>
 
                                                             <option
-                                                                value="<?= htmlspecialchars($statutOption); ?>"
+                                                                value="<?= htmlspecialchars(
+                                                                    $statutOption,
+                                                                    ENT_QUOTES,
+                                                                    'UTF-8'
+                                                                ); ?>"
                                                                 <?= $statut === $statutOption
                                                                     ? 'selected'
                                                                     : ''; ?>
                                                             >
-                                                                <?= htmlspecialchars($statutOption); ?>
+                                                                <?= htmlspecialchars(
+                                                                    $statutOption,
+                                                                    ENT_QUOTES,
+                                                                    'UTF-8'
+                                                                ); ?>
                                                             </option>
 
                                                         <?php endforeach; ?>
@@ -1008,45 +1056,35 @@ function modePaiementIcone($mode)
 
                                         </td>
 
-
-                                        <!-- =================================
-                                             DATE
-                                        ================================== -->
+                                        <!-- DATE -->
 
                                         <td>
 
                                             <div class="order-date">
 
                                                 <strong>
-
                                                     <?= date(
                                                         'd/m/Y',
                                                         strtotime(
                                                             $commande['created_at']
                                                         )
                                                     ); ?>
-
                                                 </strong>
 
                                                 <small>
-
                                                     <?= date(
                                                         'H:i',
                                                         strtotime(
                                                             $commande['created_at']
                                                         )
                                                     ); ?>
-
                                                 </small>
 
                                             </div>
 
                                         </td>
 
-
-                                        <!-- =================================
-                                             ACTION
-                                        ================================== -->
+                                        <!-- ACTION -->
 
                                         <td>
 
@@ -1058,20 +1096,15 @@ function modePaiementIcone($mode)
 
                                                 <i class="fa-solid fa-eye"></i>
 
-                                                <span>
-                                                    Voir
-                                                </span>
+                                                <span>Voir</span>
 
                                             </a>
 
                                         </td>
 
-
                                     </tr>
 
-
                                 <?php endforeach; ?>
-
 
                             </tbody>
 
@@ -1079,35 +1112,19 @@ function modePaiementIcone($mode)
 
                     </div>
 
-
                 <?php endif; ?>
-
 
             </section>
 
-
         </section>
-
 
     </main>
 
 </div>
 
-
-<!-- =============================================================
-     OVERLAY MOBILE
-============================================================= -->
-
 <div class="admin-overlay"></div>
-
-
-<!-- =============================================================
-     JAVASCRIPT
-============================================================= -->
 
 <script src="admin.js"></script>
 
-
 </body>
-
 </html>
